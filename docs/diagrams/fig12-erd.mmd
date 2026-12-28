@@ -118,6 +118,6 @@ erDiagram
   events ||--o| event_ops : "has"
   events ||--o{ event_photos : "has"
   events |o--o{ audit_log : "is logged in"
-  requests ||--o{ email_notifications : "is emailed about"
+  requests |o--o{ email_notifications : "is emailed about"
   profiles ||--o{ email_notifications : "receives"
   profiles |o--o{ email_notifications : "causes"
