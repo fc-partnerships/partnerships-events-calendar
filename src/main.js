@@ -497,6 +497,17 @@ async function shrink(f) {
   bmp.close?.();
   return blob; // still a little over: upload it anyway, well under the 10 MB limit
 }
+// A photo file whose record could not be saved is removed again. If that fails too, it is tried again later on this device.
+const leftKey = () => 'pec-leftover-photos-' + S.session?.user.id;
+async function removeLeftovers(path) {
+  const key = leftKey(); let list = [];
+  try { list = JSON.parse(localStorage.getItem(key)) || []; } catch { /* not ours */ }
+  if (path) list.push(path);
+  if (!list.length) return;
+  localStorage.setItem(key, JSON.stringify(list.slice(-100)));
+  const { error } = await sb.storage.from('event-photos').remove(list); // the storage rules never let this touch a saved photo
+  if (!error) localStorage.removeItem(key);
+}
 async function uploadPhotos(e, input) {
   const files = [...input.files];
   if (uploading.has(e.event_id)) return;
@@ -510,17 +521,20 @@ async function uploadPhotos(e, input) {
   let ok = 0; const failed = [];
   for (const [i, f] of files.entries()) {
     say('Uploading ' + (i + 1) + ' of ' + files.length + '…');
+    let path = null;
     try {
       const blob = await shrink(f);
       if (!blob) throw new Error('could not read the photo');
-      const path = e.event_id + '/' + crypto.randomUUID() + '.jpg';
+      path = e.event_id + '/' + crypto.randomUUID() + '.jpg';
       const { error: upErr } = await sb.storage.from('event-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
       if (upErr) throw upErr;
       const name = f.name.replace(/\.[^.]+$/, '').slice(0, 240) + '.jpg';
-      const { error: rowErr } = await sb.from('event_photos').insert({ event_id: e.event_id, uploaded_by: S.session.user.id, storage_path: path, file_name: name, mime_type: 'image/jpeg', size_bytes: blob.size });
-      if (rowErr) throw rowErr;
+      const save = () => sb.from('event_photos').insert({ event_id: e.event_id, uploaded_by: S.session.user.id, storage_path: path, file_name: name, mime_type: 'image/jpeg', size_bytes: blob.size });
+      let { error: rowErr } = await save();
+      if (rowErr && /fetch|network/i.test(rowErr.message)) { await new Promise((ok) => setTimeout(ok, 1500)); ({ error: rowErr } = await save()); } // a short break in the connection
+      if (rowErr && rowErr.code !== '23505') throw rowErr; // 23505: the first try did arrive
       ok++;
-    } catch (x) { failed.push(f.name + ' (' + errText(x) + ')'); }
+    } catch (x) { failed.push(f.name + ' (' + errText(x) + ')'); if (path) await removeLeftovers(path).catch(() => {}); }
   }
   say(null); picked.delete(e.event_id); input.disabled = false; input.value = '';
   if (failed.length) toast((ok ? ok + ' uploaded. ' : '') + 'Not uploaded: ' + failed.join('; '), 1);
@@ -597,7 +611,7 @@ function viewCalendar() {
       day.slice(0, 3).map((x) => h('button', { type: 'button', class: 'ev s-' + x.st + (x.mine ? ' s-mine' : '') + (S.sel && S.sel.id === x.id ? ' sel' : ''), title: itemLabel(x), onclick: () => openItem(x) }, itemLabel(x))),
       day.length > 3 ? h('button', { type: 'button', class: 'more', onclick: () => dayList(ds) }, '+' + (day.length - 3) + ' more') : null));
   }
-  const row = (x) => h('div', { class: 'row', tabindex: '0', role: 'button', onclick: () => openItem(x), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openItem(x); } } },
+  const row = (x) => h('div', { class: 'row' + (x.st === 'cancelled' ? ' off' : ''), tabindex: '0', role: 'button', onclick: () => openItem(x), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openItem(x); } } },
     h('div', { class: 'dt' }, fd(x.start).slice(4), h('span', {}, fd(x.start).slice(0, 3) + (x.end !== x.start ? ' to ' + fd(x.end).slice(4) : ''))),
     h('div', {}, h('div', { class: 't' }, x.title || 'Untitled'), h('div', { class: 'm' }, itemMeta(x))), chipOf(x));
   // Coming up: the next 12 months, grouped by month (FR-11).
@@ -1534,7 +1548,7 @@ function dayList(ds) {
   const l = items().filter((x) => x.start <= ds && x.end >= ds);
   dlgRedraw = () => dayList(ds);
   showDlg(fd(ds), [isTL() && ds >= manilaToday() ? h('div', { class: 'acts', style: 'margin:0' }, h('button', { type: 'button', onclick: () => requestForm({ kind: 'propose', date: ds }) }, 'Propose an event on this day')) : null,
-    isAdmin() ? h('div', { class: 'acts', style: 'margin:0' }, h('button', { type: 'button', onclick: () => eventForm({ date: ds }) }, 'Add an event on this day')) : null,l.length ? h('div', {}, l.map((x) => h('button', { type: 'button', class: 'dayrow', onclick: () => { $('#dlg').close(); openItem(x); } },
+    isAdmin() ? h('div', { class: 'acts', style: 'margin:0' }, h('button', { type: 'button', onclick: () => eventForm({ date: ds }) }, 'Add an event on this day')) : null,l.length ? h('div', {}, l.map((x) => h('button', { type: 'button', class: 'dayrow' + (x.st === 'cancelled' ? ' off' : ''), onclick: () => { $('#dlg').close(); openItem(x); } },
     h('span', {}, h('span', { class: 't' }, x.title || 'Untitled'), h('span', { class: 'm' }, itemMeta(x))), chipOf(x, 1))))
     : h('p', { class: 'mut' }, 'No events yet.')].filter(Boolean));
 }
@@ -1624,6 +1638,7 @@ async function start(session) {
     else toast(errText(e), 1);
   }
   route();
+  if (S.loaded && localStorage.getItem(leftKey())) removeLeftovers().catch(() => {});
   const back = S.profile && !S.offline && S.loaded && restoreDraft();
   // The tutorial starts on its own once per user (FR-08), never during a role preview.
   if (S.profile && !S.offline && !S.profile.tutorial_completed && !previewing() && !back) setTimeout(startTour, 400);
