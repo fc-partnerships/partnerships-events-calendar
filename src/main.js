@@ -675,10 +675,10 @@ function eventBody(e) {
   const out = [
     h('div', { class: 'meta' }, e.is_test ? h('span', { class: 'chip s-proposed', style: 'margin-right:8px' }, 'Test entry') : null,
       [fdr(e.start_date, e.end_date), e.time_text, [e.venue, e.city].filter(Boolean).join(', '), e.region, e.event_type].filter(Boolean).join(' · ')),
-    h('div', {}, h('span', { class: 'chip s-' + st }, st === 'pending' ? 'Pending, ' + q.length + ' of ' + QUEUE_MAX + ' in queue' : st === 'assigned' ? 'Assigned to ' + teamName(e.assigned_team_id) : STLABEL[st]),
-      ' ', e.partnerships_attending && !e.partnerships_only ? h('span', { class: 'chip s-reserved' }, 'Partnerships attending') : null,
-      ' ', e.status !== 'cancelled' && !e.assigned_team_id && !e.partnerships_only && e.start_date >= today ? h('span', { class: 'small mut' }, 'Team needed by ' + fd(e.assign_by)) : null),
+    h('div', { class: 'chips' }, h('span', { class: 'chip s-' + st }, st === 'pending' ? 'Pending, ' + q.length + ' of ' + QUEUE_MAX + ' in queue' : st === 'assigned' ? 'Assigned to ' + teamName(e.assigned_team_id) : STLABEL[st]),
+      e.partnerships_attending && !e.partnerships_only ? h('span', { class: 'chip s-reserved' }, 'Partnerships attending') : null),
   ];
+  if (e.status !== 'cancelled' && !e.assigned_team_id && !e.partnerships_only && e.start_date >= today) out.push(h('div', { class: 'small mut' }, 'Team needed by ' + fd(e.assign_by)));
   if (e.organizer) out.push(h('div', {}, h('b', {}, 'Organizer: '), e.organizer));
   if (e.notes) out.push(notesBlock(e));
   if (safeUrl(e.url)) out.push(h('a', { href: safeUrl(e.url), target: '_blank', rel: 'noopener' }, 'Event page'));

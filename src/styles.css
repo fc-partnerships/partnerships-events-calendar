@@ -15,7 +15,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 input,select,textarea{border:1px solid light-dark(#CED5D5,#2a4a52);border-radius:12px;padding:9px 12px;background:var(--card);color:var(--ink);font-size:16px;width:100%;min-height:44px}
 label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--ink)}
 .scroll{overflow-x:auto}.mut{color:var(--mut)}.small{font-size:13px}
-.chip{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}.chips{display:flex;flex-wrap:wrap;gap:6px}
 .s-open{background:var(--openbg);color:var(--open)}.s-pending{background:var(--pendbg);color:var(--pend)}.s-assigned{background:var(--asgbg);color:var(--asg)}.s-reserved{background:#023844;color:#fff}.s-proposed{background:var(--propbg);color:var(--prop)}.s-cancelled{background:var(--soft);color:var(--mut);text-decoration:line-through}.s-mine{outline:2px solid var(--mine);outline-offset:-2px}.ev.sel{box-shadow:0 0 0 2px var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .shell{display:flex;flex-wrap:wrap;min-height:100vh}
