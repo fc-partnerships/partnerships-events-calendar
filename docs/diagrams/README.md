@@ -2,7 +2,7 @@
 
 Figures 1 to 3 (Section I, the as-is and to-be BPMN diagrams and the time savings), Figures 4 to 13 (Section II, Data Flow Diagrams), Figure 14 (Section IV, use case diagram), Figure 15 (Section V, entity relationship diagram) and Figure 16 (Section VI, deployment diagram) of the Partnerships Events Calendar system documentation.
 
-Figures 1 to 3 have their source as `.svg`. In commits before December 28, 2026, the other files have numbers that are three lower (`fig01` is now `fig04`).
+Figures 1 to 3 have their source as `.svg`. In commits made before Figures 1 to 3 were added, the other files have numbers that are three lower (`fig01` is now `fig04`).
 
 Figures 4 to 16 have their Mermaid source (`.mmd`) and a rendered image (`.png`). To re-render one after editing it:
 
