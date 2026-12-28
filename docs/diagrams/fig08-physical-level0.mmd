@@ -12,7 +12,7 @@ flowchart LR
   P1("1.0 Sign-in and Teams pages (Apps Script + Supabase Auth)"):::proc
   P2("2.0 Calendar page and event form"):::proc
   P3("3.0 Request and proposal forms"):::proc
-  P4("4.0 Approvals page (decide_request)"):::proc
+  P4("4.0 Approvals page and event panel (decide_request, assign_team)"):::proc
   P5("5.0 Event ops and My team pages (Storage)"):::proc
   P6("6.0 Apps Script calendar sync"):::proc
   P7("7.0 Apps Script email and Slack senders"):::proc
@@ -73,6 +73,7 @@ flowchart LR
   E1 -- "Decision, Drop instruction" --> P4
   P4 -- "Event record" --> D3
   P4 -- "Decision record" --> D5
+  P4 -- "Request record" --> D4
   P4 -- "Ops record" --> D6
   P4 -- "Audit entry" --> D8
   P4 -- "Decision notice" --> E2

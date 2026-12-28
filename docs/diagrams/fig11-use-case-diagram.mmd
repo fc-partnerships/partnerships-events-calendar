@@ -22,6 +22,7 @@ flowchart LR
     U9(["UC 09 Add, edit or cancel an event"]):::uc
     U10(["UC 10 Set Partnerships-only or attending"]):::uc
     U11(["UC 11 Drop an assigned team"]):::uc
+    U21(["UC 21 Assign a team directly"]):::uc
     U12(["UC 12 Manage event ops"]):::uc
     U14(["UC 14 Manage users, roles and teams"]):::uc
     U15(["UC 15 Publish events to Google Calendars"]):::uc
@@ -43,6 +44,7 @@ flowchart LR
   A --- U9
   A --- U10
   A --- U11
+  A --- U21
   A --- U12
   A --- U14
   A --- U16
@@ -59,6 +61,7 @@ flowchart LR
   U9 -. "includes" .-> U19
   U10 -. "includes" .-> U19
   U11 -. "includes" .-> U19
+  U21 -. "includes" .-> U19
   A --- U20
   U20 --- SL
   U15 --- G

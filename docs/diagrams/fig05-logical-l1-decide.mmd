@@ -10,6 +10,7 @@ flowchart LR
   P43("4.3 Assign Team to Event"):::proc
   P44("4.4 Open Event Ops Record"):::proc
   P45("4.5 Drop Assigned Team"):::proc
+  P46("4.6 Assign Team Directly"):::proc
   D1[("D1 Profiles")]:::store
   D3[("D3 Events")]:::store
   D4[("D4 Requests")]:::store
@@ -43,3 +44,13 @@ flowchart LR
   P42 -- "Email notice" --> D13
   D1 -- "Profile" --> P45
   P45 -- "Email notice" --> D13
+  E1 -- "Direct assignment" --> P46
+  D3 -- "Event record" --> P46
+  D4 -- "Request record" --> P46
+  D1 -- "Profile" --> P46
+  P46 -- "Request record" --> D4
+  P46 -- "Decision record" --> D5
+  P46 -- "Approved request" --> P43
+  P46 -- "Audit entry" --> D8
+  P46 -- "Decision notice" --> E2
+  P46 -- "Email notice" --> D13
