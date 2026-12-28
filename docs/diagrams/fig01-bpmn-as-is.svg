@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 468 571.4" width="468" height="571.4" font-family="Liberation Sans, Arial, sans-serif"><title>As-is process: event coordination by hand, October 2026</title><defs><marker id="a" viewBox="0 0 8 8" refX="7.4" refY="4" markerWidth="5.6" markerHeight="5.6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#333"/></marker><marker id="m" viewBox="0 0 8 8" refX="7.4" refY="4" markerWidth="5.6" markerHeight="5.6" orient="auto"><path d="M.6 .8L7.4 4L.6 7.2z" fill="#fff" stroke="#333"/></marker></defs><rect width="468" height="571.4" fill="#fff"/>
+<rect x="0" y="22.0" width="468" height="104.2" fill="#F4F5F7"/><rect x=".4" y="22.0" width="13" height="104.2" fill="#4A5568"/><text transform="translate(9.1,74.1) rotate(-90)" text-anchor="middle" font-size="7.2" font-weight="700" fill="#fff">1. Publish</text>
+<rect x="0" y="126.2" width="468" height="73.3" fill="#FFFFFF"/><rect x=".4" y="126.2" width="13" height="73.3" fill="#4A5568"/><text transform="translate(9.1,162.8) rotate(-90)" text-anchor="middle" font-size="7.2" font-weight="700" fill="#fff">2. Offer</text>
+<rect x="0" y="199.5" width="468" height="180.4" fill="#F4F5F7"/><rect x=".4" y="199.5" width="13" height="180.4" fill="#4A5568"/><text transform="translate(9.1,289.7) rotate(-90)" text-anchor="middle" font-size="7.2" font-weight="700" fill="#fff">3. Decide</text>
+<rect x="0" y="379.9" width="468" height="81.2" fill="#FFFFFF"/><rect x=".4" y="379.9" width="13" height="81.2" fill="#4A5568"/><text transform="translate(9.1,420.5) rotate(-90)" text-anchor="middle" font-size="7.2" font-weight="700" fill="#fff">4. Prepare</text>
+<rect x="0" y="461.1" width="468" height="93.3" fill="#F4F5F7"/><rect x=".4" y="461.1" width="13" height="93.3" fill="#4A5568"/><text transform="translate(9.1,507.8) rotate(-90)" text-anchor="middle" font-size="7.2" font-weight="700" fill="#fff">5. Close out</text>
+<rect x="17" y="4" width="20" height="550.4" fill="none" stroke="#333" stroke-width=".9"/><text transform="translate(29.6,332.6) rotate(-90)" text-anchor="middle" font-size="8" font-weight="700" fill="#333">Event organizer</text><rect x="44" y="4" width="423.5" height="550.4" fill="none" stroke="#333" stroke-width=".9"/>
+<rect x="44" y="4" width="72" height="18" fill="#E2E8F0" stroke="#333" stroke-width=".7"/><line x1="44" y1="22" x2="44" y2="554.4" stroke="#888" stroke-width=".6"/>
+<text x="80.0" y="15.6" text-anchor="middle" font-size="7.4" font-weight="700">Spend approver</text>
+<rect x="116" y="4" width="122" height="18" fill="#E2E8F0" stroke="#333" stroke-width=".7"/><line x1="116" y1="22" x2="116" y2="554.4" stroke="#888" stroke-width=".6"/>
+<text x="177.0" y="15.6" text-anchor="middle" font-size="7.4" font-weight="700">Partnership Manager</text>
+<rect x="238" y="4" width="122" height="18" fill="#E2E8F0" stroke="#333" stroke-width=".7"/><line x1="238" y1="22" x2="238" y2="554.4" stroke="#888" stroke-width=".6"/>
+<text x="299.0" y="15.6" text-anchor="middle" font-size="7.4" font-weight="700">Partnerships Analyst</text>
+<rect x="360" y="4" width="107.5" height="18" fill="#E2E8F0" stroke="#333" stroke-width=".7"/><line x1="360" y1="22" x2="360" y2="554.4" stroke="#888" stroke-width=".6"/>
+<text x="414.0" y="11.6" text-anchor="middle" font-size="7.4" font-weight="700">Team lead and account</text>
+<text x="414.0" y="19.6" text-anchor="middle" font-size="7.4" font-weight="700">manager</text>
+<path d="M177.0 41.5 L177.0 51.0" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M177.0 81.1 L177.0 90.1" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M233.5 105.1 L242.5 105.1" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M299.0 120.2 L299.0 147.2 L233.5 147.2" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M177.0 162.3 L177.0 171.3" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M233.5 182.4 L364.5 182.4" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M414.0 193.5 L414.0 220.6 L355.5 220.6" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M242.5 220.6 L233.5 220.6" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M195.0 235.6 L195.0 246.6" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M185.5 256.1 L145.0 256.1" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M195.0 265.6 L195.0 278.6" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M195.0 300.8 L195.0 311.8" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M195.0 330.8 L195.0 343.8" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M204.5 321.3 L299.0 321.3 L299.0 385.9" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M120.5 358.9 L111.5 358.9" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M80.0 373.9 L80.0 401.0 L242.5 401.0" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M299.0 416.0 L299.0 425.0" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M355.5 440.1 L364.5 440.1" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M414.0 455.1 L414.0 467.1" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M364.5 482.2 L355.5 482.2" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M242.5 482.2 L177.0 482.2 L177.0 506.2" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M233.5 517.3 L242.5 517.3" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<path d="M299.0 528.4 L299.0 537.9" fill="none" stroke="#333" stroke-width=".9" marker-end="url(#a)"/>
+<circle cx="177.0" cy="35.0" r="6.6" fill="#fff" stroke="#2E7D32" stroke-width="1"/><rect x="173.3" y="32.558" width="7.4" height="4.884" fill="#fff" stroke="#333" stroke-width=".7"/><path d="M173.3 32.558l3.7 2.6862000000000004l3.7 -2.6862000000000004" fill="none" stroke="#333" stroke-width=".7"/>
+<rect x="120.5" y="51.0" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(123.1,53.4) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="132.1" y="59.2" font-size="7.2" font-weight="700" fill="#B45F06">A1</text>
+<text x="144.5" y="59.2" font-size="7.2" fill="#111928">Read the invitations and</text>
+<text x="123.9" y="67.1" font-size="7.2" fill="#111928">pick events</text>
+<text x="123.9" y="75.0" text-anchor="start" font-size="7.2" font-weight="700" fill="#111928">15 min for 7 events</text>
+<rect x="120.5" y="90.1" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(123.1,92.5) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="132.1" y="98.3" font-size="7.2" font-weight="700" fill="#B45F06">A2</text>
+<text x="144.5" y="98.3" font-size="7.2" fill="#111928">List the events in Slack</text>
+<text x="123.9" y="106.2" font-size="7.2" fill="#111928">and send calendar invites</text>
+<text x="123.9" y="114.1" text-anchor="start" font-size="7.2" font-weight="700" fill="#111928">21 min for 7 events</text>
+<rect x="242.5" y="90.1" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(245.1,92.5) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="254.1" y="98.3" font-size="7.2" font-weight="700" fill="#B45F06">A3</text>
+<text x="266.5" y="98.3" font-size="7.2" fill="#111928">Add each event to the</text>
+<text x="245.9" y="106.2" font-size="7.2" fill="#111928">shared calendar by hand</text>
+<text x="245.9" y="114.1" text-anchor="start" font-size="7.2" font-weight="700" fill="#111928">3 min</text>
+<text x="352.1" y="114.1" text-anchor="end" font-size="7.2" font-weight="700" fill="#A61C00">done in about 6 hours</text>
+<rect x="120.5" y="132.2" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(123.1,134.6) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="132.1" y="140.4" font-size="7.2" font-weight="700" fill="#B45F06">A4</text>
+<text x="144.5" y="140.4" font-size="7.2" fill="#111928">Suggest who can cover it,</text>
+<text x="123.9" y="148.3" font-size="7.2" fill="#111928">and reply in Slack</text>
+<text x="123.9" y="156.2" text-anchor="start" font-size="7.2" font-weight="700" fill="#111928">15 min for 7 events</text>
+<rect x="120.5" y="171.3" width="113.0" height="22.2" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(123.1,173.7) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="132.1" y="179.5" font-size="7.2" font-weight="700" fill="#B45F06">A5</text>
+<text x="144.5" y="179.5" font-size="7.2" fill="#111928">Ask the team lead by chat</text>
+<text x="123.9" y="187.4" font-size="7.2" fill="#111928">or email</text>
+<text x="230.1" y="187.4" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">3 min</text>
+<rect x="364.5" y="171.3" width="99.0" height="22.2" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(367.1,173.7) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="376.1" y="179.5" font-size="7.2" font-weight="700" fill="#B45F06">A6</text>
+<text x="388.5" y="179.5" font-size="7.2" fill="#111928">Reply with who can</text>
+<text x="367.9" y="187.4" font-size="7.2" fill="#111928">go</text>
+<text x="460.1" y="187.4" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">10 min</text>
+<rect x="120.5" y="205.5" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(123.1,207.9) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="132.1" y="213.7" font-size="7.2" font-weight="700" fill="#B45F06">A8</text>
+<text x="144.5" y="213.7" font-size="7.2" fill="#111928">Decide: go or skip, and</text>
+<text x="123.9" y="221.6" font-size="7.2" fill="#111928">which team</text>
+<text x="123.9" y="229.5" text-anchor="start" font-size="7.2" font-weight="700" fill="#111928">5 min</text>
+<text x="230.1" y="229.5" text-anchor="end" font-size="7.2" font-weight="700" fill="#A61C00">waited 8 to 24 days</text>
+<rect x="242.5" y="205.5" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(245.1,207.9) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="254.1" y="213.7" font-size="7.2" font-weight="700" fill="#B45F06">A7</text>
+<text x="266.5" y="213.7" font-size="7.2" fill="#111928">Follow up until there is a</text>
+<text x="245.9" y="221.6" font-size="7.2" fill="#111928">decision</text>
+<text x="352.1" y="221.6" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">5 min</text>
+<path d="M195.0 246.60000000000002L204.5 256.1L195.0 265.6L185.5 256.1Z" fill="#FFF7CC" stroke="#8A6D00" stroke-width="1"/><path d="M192.3 253.40000000000003l5.4 5.4m0 -5.4l-5.4 5.4" stroke="#333" stroke-width="1.2"/>
+<text x="182.0" y="250.10000000000002" text-anchor="end" font-size="7.2" font-weight="700">Go?</text>
+<circle cx="139.0" cy="256.1" r="5.4" fill="#fff" stroke="#A61C00" stroke-width="2.2"/>
+<text x="139.0" y="270.1" text-anchor="middle" font-size="7">Skipped</text>
+<rect x="120.5" y="278.6" width="113.0" height="22.2" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(123.1,281.0) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="132.1" y="286.8" font-size="7.2" font-weight="700" fill="#B45F06">A9</text>
+<text x="144.5" y="286.8" font-size="7.2" fill="#111928">Post the decision in the</text>
+<text x="123.9" y="294.7" font-size="7.2" fill="#111928">Slack thread</text>
+<text x="230.1" y="294.7" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">3 min</text>
+<path d="M195.0 311.8L204.5 321.3L195.0 330.8L185.5 321.3Z" fill="#FFF7CC" stroke="#8A6D00" stroke-width="1"/><path d="M192.3 318.6l5.4 5.4m0 -5.4l-5.4 5.4" stroke="#333" stroke-width="1.2"/>
+<text x="182.0" y="316.3" text-anchor="end" font-size="7.2" font-weight="700">Paid ask?</text>
+<rect x="120.5" y="343.8" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(123.1,346.2) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="132.1" y="352.0" font-size="7.2" font-weight="700" fill="#B45F06">A10</text>
+<text x="148.7" y="352.0" font-size="7.2" fill="#111928">Ask for spend approval</text>
+<text x="123.9" y="359.9" font-size="7.2" fill="#111928">in Slack</text>
+<text x="230.1" y="359.9" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">10 min, if paid</text>
+<rect x="48.5" y="343.8" width="63.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(51.1,346.2) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="60.1" y="352.0" font-size="7.2" font-weight="700" fill="#B45F06">A11</text>
+<text x="76.7" y="352.0" font-size="7.2" fill="#111928">Approve</text>
+<text x="51.9" y="359.9" font-size="7.2" fill="#111928">the spend</text>
+<text x="51.9" y="367.8" text-anchor="start" font-size="7.2" font-weight="700" fill="#111928">60 min, if paid</text>
+<rect x="242.5" y="385.9" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(245.1,388.3) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="254.1" y="394.1" font-size="7.2" font-weight="700" fill="#B45F06">A12</text>
+<text x="270.7" y="394.1" font-size="7.2" fill="#111928">Pay, register; get</text>
+<text x="245.9" y="402.0" font-size="7.2" fill="#111928">permits, materials and the QR</text>
+<text x="245.9" y="409.9" font-size="7.2" fill="#111928">form</text>
+<text x="352.1" y="409.9" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">60 min</text>
+<rect x="242.5" y="425.0" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(245.1,427.40000000000003) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="254.1" y="433.2" font-size="7.2" font-weight="700" fill="#B45F06">A13</text>
+<text x="270.7" y="433.2" font-size="7.2" fill="#111928">Send the brief, the QR</text>
+<text x="245.9" y="441.1" font-size="7.2" fill="#111928">form and the invites</text>
+<text x="352.1" y="441.1" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">10 min</text>
+<rect x="364.5" y="425.0" width="99.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(367.1,427.40000000000003) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="376.1" y="433.2" font-size="7.2" font-weight="700" fill="#B45F06">A14</text>
+<text x="392.7" y="433.2" font-size="7.2" fill="#111928">Look up the brief</text>
+<text x="367.9" y="441.1" font-size="7.2" fill="#111928">and attend the event</text>
+<text x="367.9" y="449.0" text-anchor="start" font-size="7.2" font-weight="700" fill="#111928">5 min</text>
+<rect x="242.5" y="467.1" width="113.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(245.1,469.50000000000006) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="254.1" y="475.3" font-size="7.2" font-weight="700" fill="#B45F06">A16</text>
+<text x="270.7" y="475.3" font-size="7.2" fill="#111928">Collect photos and draft</text>
+<text x="245.9" y="483.2" font-size="7.2" fill="#111928">the shoutout post</text>
+<text x="352.1" y="483.2" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">30 min</text>
+<rect x="364.5" y="467.1" width="99.0" height="30.1" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(367.1,469.50000000000006) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="376.1" y="475.3" font-size="7.2" font-weight="700" fill="#B45F06">A15</text>
+<text x="392.7" y="475.3" font-size="7.2" fill="#111928">Account manager</text>
+<text x="367.9" y="483.2" font-size="7.2" fill="#111928">sends photos by chat</text>
+<text x="367.9" y="491.1" text-anchor="start" font-size="7.2" font-weight="700" fill="#111928">3 min</text>
+<rect x="120.5" y="506.2" width="113.0" height="22.2" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(123.1,508.6) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="132.1" y="514.4" font-size="7.2" font-weight="700" fill="#B45F06">A17</text>
+<text x="148.7" y="514.4" font-size="7.2" fill="#111928">Check and approve the</text>
+<text x="123.9" y="522.3" font-size="7.2" fill="#111928">draft</text>
+<text x="230.1" y="522.3" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">1 min</text>
+<rect x="242.5" y="506.2" width="113.0" height="22.2" rx="4" fill="#FBE3C8" stroke="#B45F06" stroke-width="1"/><g transform="translate(245.1,508.6) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="254.1" y="514.4" font-size="7.2" font-weight="700" fill="#B45F06">A18</text>
+<text x="270.7" y="514.4" font-size="7.2" fill="#111928">Post it and update the</text>
+<text x="245.9" y="522.3" font-size="7.2" fill="#111928">trackers</text>
+<text x="352.1" y="522.3" text-anchor="end" font-size="7.2" font-weight="700" fill="#111928">3 min</text>
+<circle cx="299.0" cy="543.9000000000001" r="5.4" fill="#fff" stroke="#A61C00" stroke-width="2.2"/>
+<text x="163.5" y="264.6" font-size="7.2" font-weight="700" fill="#333">No</text>
+<text x="198.0" y="273.6" font-size="7.2" font-weight="700" fill="#333">Yes</text>
+<text x="198.0" y="338.8" font-size="7.2" font-weight="700" fill="#333">Yes</text>
+<text x="207.5" y="318.3" font-size="7.2" font-weight="700" fill="#333">No</text>
+<path d="M37 35.0L170.5 35.0" stroke="#333" stroke-width=".9" stroke-dasharray="3 2" fill="none" marker-end="url(#m)"/><rect x="21.0" y="31.04" width="12" height="7.92" fill="#fff" stroke="#333" stroke-width=".7"/><path d="M21.0 31.04l6.0 4.356l6.0 -4.356" fill="none" stroke="#333" stroke-width=".7"/><text x="48" y="31.8" font-size="7">Event invitation</text>
+<rect x="0.5" y="560.4000000000001" width="13" height="8.6" rx="2" fill="#FBE3C8" stroke="#B45F06" stroke-width=".9"/><g transform="translate(3.4,561.4000000000001) scale(.42)" fill="none" stroke="#333" stroke-width="1.6" stroke-linejoin="round"><path d="M1 9V5.5L5 2h9a1.4 1.4 0 0 1 0 3H9h7a1.4 1.4 0 0 1 0 3h-6 5a1.4 1.4 0 0 1 0 3h-5 3.6a1.3 1.3 0 0 1 0 2.8H5L1 12z"/></g><text x="16.5" y="567.4000000000001" font-size="7.2">By hand</text>
+<text x="52.86" y="567.4000000000001" font-size="7.2" font-weight="700" fill="#111928">Minutes: estimated</text>
+<text x="130.09008" y="567.4000000000001" font-size="7.2" font-weight="700" fill="#A61C00">Red: measured in Slack</text>
+<line x1="224.79744000000005" y1="564.8000000000001" x2="240.79744000000005" y2="564.8000000000001" stroke="#333" stroke-width=".8" stroke-dasharray="3 2"/><text x="243.79744000000005" y="567.4000000000001" font-size="7.2">Message</text></svg>
