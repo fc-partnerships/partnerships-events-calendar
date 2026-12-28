@@ -6,6 +6,7 @@ This Google Apps Script emails people about requests and decisions, within about
 | --- | --- |
 | Every admin | A team lead requests an event, proposes one, resubmits a request, asks to be dropped, or withdraws |
 | The team lead who submitted | An admin approves, approves with changes, declines, sends back or drops, or the event is cancelled |
+| The team's team leads | An admin assigns the team to an event directly, without a request (CR-09) |
 
 - The database queues the emails when the action is saved. A problem with an email never stops the action.
 - If the person who submitted is not a team lead of that team (for example when an admin sent the request for the team),

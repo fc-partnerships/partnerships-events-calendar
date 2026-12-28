@@ -99,6 +99,7 @@ const KINDS = {
   drop_asked:       { subject: 'Asks to be dropped: {team} from {event}',    lead: '{team} can no longer attend and asks to be dropped. The team stays assigned until an admin drops it.', open: 'event', button: 'Open the event' },
   withdrawn:        { subject: 'Withdrawn: {team} for {event}',              lead: '{team} withdrew this request. You don\'t need to do anything.',         open: 'event', button: 'Open the calendar' },
   // Team leads
+  assigned:         { subject: 'Assigned: {team} for {event}',               lead: 'Partnerships assigned {team} to this event.',                          open: 'event', button: 'Open the event' },
   approved:         { subject: 'Approved: {event}',                          lead: 'Your request was approved. {team} is assigned to this event.',          open: 'event', button: 'Open the event' },
   approved_changes: { subject: 'Approved with changes: {event}',             lead: 'Your request was approved with changes. {team} is assigned to this event.', open: 'event', button: 'Open the event' },
   declined:         { subject: 'Declined: {event}',                          lead: 'Your request was declined.',                                           open: 'my', button: 'Open My team' },
@@ -114,28 +115,30 @@ function compose_(n) {
   const k = KINDS[n.kind], d = n.details || {};
   if (!k) throw new Error('Unknown kind of email: ' + n.kind);
   const put = function (s) { return s.replace('{team}', function () { return d.team || 'A team'; }).replace('{event}', function () { return d.title || 'an event'; }); };
-  const admin = FOR_ADMINS.indexOf(n.kind) >= 0;
+  const admin = FOR_ADMINS.indexOf(n.kind) >= 0, direct = n.kind === 'assigned';   // direct: assigned without a request (CR-09)
   const list = function (a) {
     return ASKS.filter(function (x) { return a && a[x[0]]; })
       .map(function (x) { return x[1] + (x[0] === 'sponsorship' && a.amount ? ' ' + peso_(a.amount) : ''); }).join(', ');
   };
   const rows = [['Event', d.title], ['Date', dates_(d.start, d.end) + (d.time ? ', ' + d.time : '')],
     ['Venue', [d.venue, d.city].filter(Boolean).join(', ') || d.region], ['Team', d.team]];
-  if (d.approved) {
+  if (direct) {
+    rows.push(['Your team gets', list(d.approved)]);
+  } else if (d.approved) {
     const no = ASKS.filter(function (x) { return d.asks && d.asks[x[0]] && !d.approved[x[0]]; }).map(function (x) { return x[1]; }).join(', ');
     const less = d.approved.sponsorship && Number(d.approved.amount) < Number(d.asks && d.asks.amount);
     rows.push(['Approved', list(d.approved) + (less ? ' (you asked for ' + peso_(d.asks.amount) + ')' : '')], ['Not approved', no]);
   } else {
     rows.push([admin ? 'Asks for' : 'You asked for', list(d.asks)]);
   }
-  if (admin) rows.push(['Sponsorship details', d.asks && d.asks.sponsorship ? d.sponsorship_note : ''], ['Headcount', d.headcount], ['Who will go', d.people], ['Note from the team', d.team_note]);
-  else rows.push(['Note from Partnerships', d.admin_note]);
-  rows.push([admin ? 'Sent by' : 'Decided by', n.kind === 'event_cancelled' ? '' : d.by], ['Cancelled by', n.kind === 'event_cancelled' ? d.by : '']);
+  if (admin || direct) rows.push(['Sponsorship details', d.asks && d.asks.sponsorship ? d.sponsorship_note : ''], ['Headcount', d.headcount], ['Who will go', d.people], ['Note from the team', d.team_note]);
+  if (!admin) rows.push(['Note from Partnerships', d.admin_note]);
+  rows.push([admin ? 'Sent by' : direct ? 'Assigned by' : 'Decided by', n.kind === 'event_cancelled' ? '' : d.by], ['Cancelled by', n.kind === 'event_cancelled' ? d.by : '']);
   const shown = rows.filter(function (r) { return r[1] != null && String(r[1]).trim() !== ''; }).map(function (r) { return [r[0], String(r[1]).trim()]; });
 
   const link = APP_URL + '#' + (k.open !== 'event' ? k.open : d.event_id ? 'e-' + d.event_id : 'calendar');
   const lead = put(k.lead), hello = 'Hi' + (n.name ? ' ' + String(n.name).trim().split(/\s+/)[0] : '') + ',';
-  const why = admin ? 'You get this because you are an admin of the Partnerships Events Calendar.' : 'You get this because you or your team requested this event.';
+  const why = admin ? 'You get this because you are an admin of the Partnerships Events Calendar.' : direct ? 'You get this because you are a team lead of ' + (d.team || 'this team') + '.' : 'You get this because you or your team requested this event.';
   const subject = put(k.subject).replace(/\s+/g, ' ').trim().slice(0, 200);
 
   const text = hello + '\n\n' + lead + '\n\n' + shown.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') + '\n\n' + k.button + ': ' + link + '\n\n' + why + ' Reply to this email to reach Partnerships.\n';

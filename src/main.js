@@ -37,6 +37,7 @@ const safeUrl = (u) => (/^https:\/\//i.test(String(u || '')) ? String(u) : '');
 const AREAS = ['North Luzon','Central Luzon','South Luzon','Western Visayas (Iloilo, Bacolod)','Cebu','Other Visayas','Mindanao'];
 const ASKS = [['attend', 'Attend'], ['booth', 'Booth'], ['speaking', 'Speaking slot'], ['collaterals', 'Collaterals or giveaways'], ['sponsorship', 'Sponsorship']];
 const RQLABEL = { pending: 'Pending', approved: 'Approved', partial: 'Approved with changes', declined: 'Declined', revise: 'Sent back for changes', dropped: 'Dropped', withdrawn: 'Withdrawn' };
+const rqLabel = (r, st = r.status) => (r.is_direct && st === 'approved' ? 'Assigned by Partnerships' : RQLABEL[st] || st); // CR-09
 const RQCHIP = { pending: 's-pending', revise: 's-proposed', approved: 's-open', partial: 's-open' };
 const peso = (n) => '₱' + Number(n || 0).toLocaleString('en-PH');
 const STLABEL = { reserved: 'Partnerships only', open: 'Open', pending: 'Pending', assigned: 'Assigned', proposed: 'Proposed', cancelled: 'Cancelled' };
@@ -161,7 +162,7 @@ const fieldsOf = (form) => [...form.querySelectorAll('input,textarea,select')];
 function saveDraft() {
   const form = $('#dlg').open && dlgSpec ? $('#dlg form') : null;
   if (!form && !typed.size) return false;
-  const values = form && fieldsOf(form).map((f) => (f.type === 'checkbox' ? f.checked : f.value));
+  const values = form && fieldsOf(form).map((f) => (['checkbox', 'radio'].includes(f.type) ? f.checked : f.value));
   try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ user: S.session.user.id, at: Date.now(), page: S.view, typed: [...typed], form: form && { ...dlgSpec, values } })); return true; } catch { return false; }
 }
 function restoreDraft() {
@@ -174,11 +175,11 @@ function restoreDraft() {
   const fields = fieldsOf($('#dlg form')); // the draft stays saved until this form is sent or closed
   if (fields.length === d.form.values.length) fields.forEach((f, i) => {
     const v = d.form.values[i], was = f.value;
-    if (f.type === 'checkbox') f.checked = v; else { f.value = v; if (f.tagName === 'SELECT' && f.selectedIndex < 0) f.value = was; }
+    if (['checkbox', 'radio'].includes(f.type)) f.checked = v; else { f.value = v; if (f.tagName === 'SELECT' && f.selectedIndex < 0) f.value = was; }
     f.dispatchEvent(new Event('change'));
   });
   $('#dlg form').prepend(h('p', { class: 'small', role: 'status', style: 'margin:0;background:var(--openbg);color:var(--open);padding:8px 12px;border-radius:10px' }, 'What you typed before your sign-in ended is back. Check it, then send it.'));
-  (fields.find((f) => f.tagName === 'TEXTAREA') || fields.find((f) => f.type !== 'checkbox'))?.focus(); // not on Close, where Enter would drop it
+  (fields.find((f) => f.tagName === 'TEXTAREA') || fields.find((f) => !['checkbox', 'radio'].includes(f.type)))?.focus(); // not on Close, where Enter would drop it
   return true;
 }
 const REOPEN = {
@@ -189,6 +190,7 @@ const REOPEN = {
     if (!isAdmin() || (d.event && !event) || (d.find && !find)) return false;
     eventForm({ event, find, id: d.id }); },
   decide: (d) => { const q = S.reqs.find((x) => x.request_id === d.id); if (!isAdmin() || !['pending', 'revise'].includes(q?.status)) return false; decideForm(q); },
+  assign: (d) => { const event = S.events.find((e) => e.event_id === d.event); if (!isAdmin() || !event || !canAssign(event)) return false; assignForm(event, d.id); },
   am: (d) => { const c = (S.contacts || []).find((x) => x.contact_id === d.id); if (role() === 'viewer' || !S.teams[d.team] || (d.id && !c)) return false; amForm(d.team, c); },
   pre: (d) => { const x = S.pre.find((y) => y.pre_assignment_id === d.id); if (!isAdmin() || !x) return false; preEdit(x); },
   user: (d) => { const u = S.users.find((y) => y.user_id === d.id); if (!isAdmin() || !u) return false; userForm(u); },
@@ -446,8 +448,8 @@ function viewMy() {
     h('section', { style: 'margin-top:24px' }, h('h3', {}, 'Your team’s requests'),
     mine.length ? h('ol', { class: 'q' }, mine.map((r) => {
       const ev = evOf(r), title = r.kind === 'join' ? ev?.title : r.proposed_title, dates = r.kind === 'join' ? ev && fdr(ev.start_date, ev.end_date) : fdr(r.proposed_start, r.proposed_end);
-      return h('li', {}, h('div', { class: 'hd' }, h('span', {}, (r.kind === 'propose' ? 'Proposal: ' : '') + (title || 'Event')), h('span', { class: 'chip ' + (RQCHIP[r.status] || 's-assigned') }, RQLABEL[r.status])),
-        dates ? h('div', { class: 'small mut' }, dates) : null, asksChips(reqAsks(r), decAsks(r)), decNote(r),
+      return h('li', {}, h('div', { class: 'hd' }, h('span', {}, (r.kind === 'propose' ? 'Proposal: ' : '') + (title || 'Event')), h('span', { class: 'chip ' + (RQCHIP[r.status] || 's-assigned') }, rqLabel(r))),
+        dates ? h('div', { class: 'small mut' }, dates) : null, r.is_direct ? h('div', { class: 'small mut' }, 'Assigned ' + when(r.created_at)) : null, asksChips(reqAsks(r), decAsks(r)), decNote(r),
         r.drop_asked && ['approved', 'partial'].includes(r.status) ? h('div', { class: 'small mut' }, 'Drop requested. Partnerships will confirm.') : null,
         h('div', { class: 'acts' }, r.event_id ? h('a', { href: '#e-' + r.event_id }, 'Open event') : null,
           r.status === 'revise' ? h('button', { type: 'button', class: 'pri', onclick: () => requestForm(r.kind === 'join' ? { kind: 'join', event: ev, edit: r } : { kind: 'propose', edit: r }) }, 'Edit and resubmit') : null,
@@ -569,6 +571,11 @@ function route() {
   else S.view = hsh || 'calendar';
   if (S.view !== was) { typed.clear(); picked.clear(); } // leaving a page drops what was not saved
   render();
+  if (!S.loaded || !S.profile || wide()) return;
+  // On a narrow screen an event opens in a dialog: also when it comes from a link, such as the one in an email (FR-67).
+  // Someone who has not seen the tutorial gets that first.
+  if (S.sel?.k === 'ev' && hsh === 'e-' + S.sel.id) { if (S.profile.tutorial_completed || previewing()) openItem({ kind: 'ev', id: S.sel.id }); }
+  else if ($('#dlg').open && dlgRedraw) $('#dlg').close(); // a link inside that dialog leads to another page
 }
 addEventListener('hashchange', route);
 
@@ -683,6 +690,7 @@ function eventBody(e) {
   if (e.assigned_team_id) {
     const own = isTL() && e.assigned_team_id === myTeam(), ar = S.reqs.find((r) => r.request_id === e.assigned_request_id);
     if (own || isAdmin()) out.push(h('div', { class: 'card' }, h('b', {}, own ? 'Your team has this event.' : 'Assigned to ' + teamName(e.assigned_team_id)),
+      ar?.is_direct ? h('div', { class: 'small mut' }, 'Assigned by Partnerships' + (S.people[ar.submitted_by] ? ' (' + S.people[ar.submitted_by] + ')' : '') + ' · ' + when(ar.created_at)) : null,
       ar ? asksChips(reqAsks(ar), decAsks(ar)) : null, ar && (own || isAdmin()) ? decNote(ar) : null,
       isAdmin() ? h('div', { class: 'acts' }, ar?.drop_asked ? h('span', { class: 'chip s-pending' }, teamName(e.assigned_team_id) + ' asked to be dropped') : null,
         h('button', { type: 'button', class: 'warn', onclick: () => dropTeam(e) }, 'Drop ' + teamName(e.assigned_team_id))) : null,
@@ -700,7 +708,7 @@ function eventBody(e) {
   if (isTL() && !e.partnerships_only && !e.assigned_team_id) {
     if (mine) {
       const st = mine.status;
-      out.push(h('div', { class: 'card' }, h('b', {}, 'Your request: ' + RQLABEL[st]), decNote(mine), asksChips(reqAsks(mine)),
+      out.push(h('div', { class: 'card' }, h('b', {}, 'Your request: ' + rqLabel(mine)), decNote(mine), asksChips(reqAsks(mine)),
         h('div', { class: 'acts' }, st === 'revise' ? h('button', { type: 'button', class: 'pri', onclick: () => requestForm({ kind: 'join', event: e, edit: mine }) }, 'Edit and resubmit') : null,
           h('button', { type: 'button', class: 'warn', onclick: () => withdraw(mine) }, 'Withdraw'))));
     } else if (e.status === 'cancelled' || past) out.push(h('p', { class: 'mut' }, 'This event is closed for requests.'));
@@ -708,8 +716,9 @@ function eventBody(e) {
     else out.push(h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pri', onclick: () => requestForm({ kind: 'join', event: e }) },
       q.length ? 'Join the queue (you would be #' + (q.length + 1) + ')' : 'Request this event')));
   }
-  if (isAdmin() && !e.partnerships_only && !e.assigned_team_id && e.status !== 'cancelled' && !past && q.length < QUEUE_MAX)
-    out.push(h('div', { class: 'acts' }, h('button', { type: 'button', onclick: () => requestForm({ kind: 'join', event: e, admin: true }) }, 'Add a request for a team')));
+  if (isAdmin() && canAssign(e)) out.push(h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pri', onclick: () => assignForm(e) }, 'Assign a team'),
+      q.length < QUEUE_MAX ? h('button', { type: 'button', onclick: () => requestForm({ kind: 'join', event: e, admin: true }) }, 'Add a request for a team') : null),
+    h('p', { class: 'small mut', style: 'margin:0' }, 'Assign a team gives the event to a team now.' + (q.length < QUEUE_MAX ? ' Add a request puts a team in the queue, to be decided later.' : '')));
   if (role() === 'viewer' && !e.partnerships_only && !e.assigned_team_id) out.push(h('p', { class: 'small mut' }, 'Your team lead sends requests for your team.'));
   return out;
 }
@@ -981,7 +990,7 @@ function reqCard(r, top, ev) {
   const showEv = !ev && r.kind === 'join';
   return h('li', { class: top ? 'top' : '' },
     h('div', { class: 'hd' }, h('span', {}, teamName(r.team_id) + (r.kind === 'propose' ? ' proposes: ' + (r.proposed_title || '') : showEv ? ': ' + reqTitle(r) : '')),
-      h('span', { class: 'chip ' + (RQCHIP[r.status] || 's-assigned') }, RQLABEL[r.status])),
+      h('span', { class: 'chip ' + (RQCHIP[r.status] || 's-assigned') }, rqLabel(r))),
     h('div', { class: 'small mut' }, 'By ' + (S.people[r.submitted_by] || 'a team lead') + ' · ' + when(r.updated_at || r.created_at) + (r.headcount ? ' · ' + r.headcount + ' attending' : '')),
     r.kind === 'propose' ? h('div', { class: 'small' }, [fdr(r.proposed_start, r.proposed_end), r.proposed_time, [r.proposed_venue, r.proposed_city].filter(Boolean).join(', '), r.proposed_region, r.proposed_organizer].filter(Boolean).join(' · '),
       safeUrl(r.proposed_url) ? [' · ', h('a', { href: safeUrl(r.proposed_url), target: '_blank', rel: 'noopener' }, 'link')] : null) : null,
@@ -1003,7 +1012,8 @@ function viewApprovals() {
       h('div', { class: 'hd' }, teamName(r.team_id) + ': ' + reqTitle(r)), h('div', { class: 'small mut' }, 'Asked ' + when(r.drop_asked_at)),
       h('div', { class: 'acts' }, h('a', { href: '#e-' + r.event_id }, 'Open event'), h('button', { type: 'button', class: 'warn', onclick: () => dropTeam(evOfReq(r)) }, 'Drop ' + teamName(r.team_id))))))) : null,
     late.length ? h('section', { style: 'margin:16px 0' }, h('h3', {}, 'Past the assign-by Monday with no team'), h('ol', { class: 'q' }, late.map((e) => h('li', {},
-      h('div', { class: 'hd' }, h('a', { href: '#e-' + e.event_id }, e.title), h('span', { class: 'small mut' }, fd(e.start_date) + ' · needed by ' + fd(e.assign_by))))))) : null,
+      h('div', { class: 'hd' }, h('a', { href: '#e-' + e.event_id }, e.title), h('span', { class: 'small mut' }, fd(e.start_date) + ' · needed by ' + fd(e.assign_by))),
+      h('div', { class: 'acts' }, h('button', { type: 'button', 'aria-label': 'Assign a team to ' + e.title, onclick: () => assignForm(e) }, 'Assign a team')))))) : null,
     pend.length ? h('ol', { class: 'q' }, pend.map((r) => {
       const ev = evOfReq(r), q = ev ? queueOf(ev.event_id) : [];
       return [h('div', { class: 'small mut', style: 'margin-top:8px' }, r.kind === 'join' ? fdr(ev?.start_date, ev?.end_date) + ' · position ' + (q.findIndex((x) => x.request_id === r.request_id) + 1) + ' of ' + q.length + (ev?.assigned_team_id ? ' · ' + teamName(ev.assigned_team_id) + ' already has it' : '') : 'New event proposal'),
@@ -1012,7 +1022,7 @@ function viewApprovals() {
     recent.length ? h('section', { style: 'margin-top:24px' }, h('h3', {}, 'Recent decisions'), h('div', { class: 'scroll' }, h('table', { class: 'stack' },
       h('thead', {}, h('tr', {}, ['Team', 'Event', 'Decision', 'Approved', 'When'].map((t) => h('th', {}, t)))),
       h('tbody', {}, recent.map((d) => { const r = reqById[d.request_id]; return h('tr', {},
-        h('td', { 'data-l': 'Team' }, teamName(r.team_id)), h('td', { 'data-l': 'Event' }, reqTitle(r)), h('td', { 'data-l': 'Decision' }, RQLABEL[d.outcome] || d.outcome),
+        h('td', { 'data-l': 'Team' }, teamName(r.team_id)), h('td', { 'data-l': 'Event' }, reqTitle(r)), h('td', { 'data-l': 'Decision' }, rqLabel(r, d.outcome) + (r.is_direct && d.outcome === 'approved' && S.people[d.decided_by] ? ' (' + S.people[d.decided_by] + ')' : '')),
         h('td', { 'data-l': 'Approved' }, asksText({ attend: d.ok_attend, booth: d.ok_booth, speaking: d.ok_speaking, collaterals: d.ok_collaterals, sponsorship: d.ok_sponsorship, sponsorship_amount: d.ok_sponsorship_amount }).join(', ') || '–'),
         h('td', { 'data-l': 'When' }, when(d.decided_at))); }))))) : null];
 }
@@ -1058,6 +1068,79 @@ function decideForm(r) {
     field('Decision', mode), asksBox, field('Note to the team', note), err,
     h('div', { class: 'acts' }, go, h('button', { type: 'button', onclick: () => $('#dlg').close() }, 'Cancel')));
   showDlg('Decide', [form], { k: 'decide', id: r.request_id }); dlgRedraw = null;
+}
+// Assign a team in one step, without a request or a queue (UC 21, FR-74 to FR-78, CR-09).
+const canAssign = (e) => !e.partnerships_only && !e.assigned_team_id && e.status !== 'cancelled' && (e.end_date || e.start_date) >= manilaToday();
+function assignForm(e, id = crypto.randomUUID()) {
+  const inp = (at) => h('input', at), q = queueOf(e.event_id);
+  const team = h('select', { required: true }, h('option', { value: '' }, 'Pick a team'),
+    teamList().map((t) => h('option', { value: t.team_id }, t.name + (q.some((r) => r.team_id === t.team_id) ? ' (in the queue)' : ''))));
+  const chk = Object.fromEntries(ASKS.map(([k]) => [k, inp({ type: 'checkbox', checked: k === 'attend' || null })]));
+  const lab = Object.fromEntries(ASKS.map(([k, l]) => [k, h('label', {}, chk[k], h('span', {}, l))]));
+  const amt = inp({ type: 'number', min: '0', step: '500', inputmode: 'numeric', placeholder: 'Amount in pesos' }), snote = inp({ maxlength: 300, placeholder: 'What the sponsorship covers' });
+  const snoteF = field('Sponsorship details', snote), sponsorBox = h('div', { class: 'f2' }, field('Sponsorship amount', amt), snoteF);
+  const head = inp({ type: 'number', min: '1', max: '999', inputmode: 'numeric' }), people = inp({ maxlength: 500, placeholder: 'Names of who will go' });
+  const whoBox = h('div', { class: 'f2' }, field('How many will attend', head), field('Who', people));
+  const note = h('textarea', { rows: '3', placeholder: 'Shown to the team with the assignment' });
+  const keepW = inp({ type: 'radio', name: 'waiting', value: 'keep', checked: true }), dropW = inp({ type: 'radio', name: 'waiting', value: 'decline' });
+  const dnote = h('textarea', { rows: '2' }), dnoteF = field('Note to the declined teams', dnote), wl = h('legend');
+  const waitBox = h('fieldset', {}, wl, h('div', { class: 'chk' }, h('label', {}, keepW, h('span', {}, 'Keep them on the waiting list')), h('label', {}, dropW, h('span', {}, 'Decline them, with a note'))), dnoteF);
+  const hint = h('p', { class: 'small', style: 'margin:0', role: 'status' }), asksL = h('legend');
+  const err = h('p', { class: 'err', hidden: true, role: 'alert' }), go = h('button', { type: 'submit', class: 'pri' }, 'Assign');
+  const fail = (m) => { err.textContent = m; err.hidden = false; go.disabled = false; };
+  let own = null, others = [], auto = '';
+  const show = () => { sponsorBox.hidden = !chk.sponsorship.checked; dnoteF.hidden = !dropW.checked; };
+  const pick = () => {
+    const t = Number(team.value) || null, name = teamName(t), was = own;
+    // The team's own request, waiting or sent back: the form starts from it, and saving approves it.
+    own = (t && S.reqs.find((r) => r.event_id === e.event_id && r.team_id === t && r.kind === 'join' && ['pending', 'revise'].includes(r.status))) || null;
+    others = q.filter((r) => r.team_id !== t);
+    if (own || was) for (const [k] of ASKS) chk[k].checked = own ? !!own['ask_' + k] : k === 'attend';
+    if (own || was) { amt.value = own?.ask_sponsorship ? Number(own.sponsorship_amount) : ''; snote.value = ''; }
+    for (const [k, l] of ASKS) { lab[k].hidden = !!own && !own['ask_' + k]; lab[k].lastChild.textContent = own && k === 'sponsorship' ? 'Sponsorship (asked ' + peso(own.sponsorship_amount) + ')' : l; }
+    asksL.textContent = own ? 'Approve these' : 'What the team gets (optional)'; snoteF.hidden = whoBox.hidden = !!own;
+    const lead = !t || S.users.some((u) => u.role === 'team_lead' && u.team_id === t);
+    hint.replaceChildren(...[own ? name + (own.status === 'revise' ? ' has a request for this event that was sent back for changes.' : ' already asked for this event.') + ' Assigning approves that request. Untick anything you are not approving.' : null,
+      lead ? null : h('b', {}, (own ? ' ' : '') + name + ' has no team lead yet, so nobody will get the email.')].filter(Boolean));
+    hint.hidden = !hint.childNodes.length; hint.className = 'small' + (lead ? '' : ' warnbox');
+    waitBox.hidden = !others.length; wl.textContent = (others.length === 1 ? '1 other team is waiting: ' : others.length + ' other teams are waiting: ') + others.map((r) => r.team_name).join(', ');
+    const std = 'Partnerships assigned this event to ' + (name || 'another team') + '.'; if (dnote.value === auto) dnote.value = std; auto = std;
+    go.textContent = t ? 'Assign ' + name : 'Assign'; show();
+  };
+  team.addEventListener('change', pick); for (const x of [chk.sponsorship, keepW, dropW]) x.addEventListener('change', show);
+  const form = h('form', { class: 'dlg', style: 'padding:0', novalidate: true, onsubmit: async (ev) => {
+    ev.preventDefault(); err.hidden = true;
+    if (!team.value) return fail('Pick a team.');
+    const t = Number(team.value), p = { event_id: e.event_id, team_id: t, request_id: id, own_request: own?.request_id || null };
+    for (const [k] of ASKS) p['ask_' + k] = chk[k].checked;
+    p.sponsorship_amount = p.ask_sponsorship ? Number(amt.value || 0) : 0;
+    if (own) {
+      if (!ASKS.some(([k]) => p['ask_' + k])) return fail('Tick at least one item to approve.');
+      if (p.ask_sponsorship && (!(p.sponsorship_amount > 0) || p.sponsorship_amount > Number(own.sponsorship_amount))) return fail('The approved amount must be more than 0 and no more than ' + peso(own.sponsorship_amount) + '.');
+    } else {
+      p.sponsorship_note = p.ask_sponsorship ? snote.value.trim() : '';
+      if (p.ask_sponsorship && (!(p.sponsorship_amount > 0) || !p.sponsorship_note)) return fail('Add the sponsorship amount and details.');
+      if (head.value && !(Number(head.value) >= 1 && Number(head.value) <= 999)) return fail('How many will attend: enter a number from 1 to 999.');
+      p.headcount = head.value ? Number(head.value) : null; p.people = people.value.trim();
+    }
+    p.note = note.value.trim() || null;
+    if (others.length && dropW.checked) {
+      p.decline = others.map((r) => r.request_id); p.decline_note = dnote.value.trim(); // only the teams listed on the form
+      if (!p.decline_note) return fail('Add a note for the teams you are declining.');
+    }
+    go.disabled = true;
+    const { data, error } = await sb.rpc('assign_team', { p });
+    if (error) return fail(error.code === 'PGRST202' ? 'Assigning a team needs database update 16, which has not been run yet.' : errText(error));
+    $('#dlg').close();
+    toast(teamName(t) + ' has the event now. It is in Event ops.' + (data.declined ? ' ' + data.declined + ' waiting team' + (data.declined === 1 ? ' was' : 's were') + ' declined.' : ''));
+    await refresh().catch((x) => toast(errText(x), 1));
+  } },
+    h('p', { class: 'mut', style: 'margin:0' }, e.title + ' · ' + fdr(e.start_date, e.end_date)),
+    field('Team', team), hint,
+    h('fieldset', {}, asksL, h('div', { class: 'chk' }, ASKS.map(([k]) => lab[k])), sponsorBox), whoBox, field('Note to the team', note), waitBox, err,
+    h('div', { class: 'acts' }, go, h('button', { type: 'button', onclick: () => $('#dlg').close() }, 'Cancel')));
+  pick();
+  showDlg('Assign a team', [form], { k: 'assign', event: e.event_id, id }); dlgRedraw = null;
 }
 const dropTeam = (e) => once('dropTeam' + e?.event_id, () => dropTeamNow(e));
 async function dropTeamNow(e) {
@@ -1347,7 +1430,7 @@ async function loadAudit() {
 }
 const ENTITY = { event: 'Event', request: 'Request', decision: 'Decision', profile: 'Person', team: 'Team', event_ops: 'Event ops', calendar_sync: 'Calendar sync', pre_assignment: 'Pre-assignment', event_find: 'New find', team_contact: 'Account manager', event_invite: 'Invite', backup: 'Backup', email_notification: 'Email' };
 const MAILKIND = { new_request: 'New request', new_proposal: 'New proposal', resubmitted: 'Resubmitted request', drop_asked: 'Drop request', withdrawn: 'Withdrawn request',
-  approved: 'Approved', approved_changes: 'Approved with changes', declined: 'Declined', sent_back: 'Sent back for changes', team_dropped: 'Team dropped', event_cancelled: 'Event cancelled' };
+  approved: 'Approved', approved_changes: 'Approved with changes', declined: 'Declined', sent_back: 'Sent back for changes', team_dropped: 'Team dropped', event_cancelled: 'Event cancelled', assigned: 'Assigned by Partnerships' };
 const VERB = { insert: 'added', update: 'changed', delete: 'deleted' };
 function auditWhat(a) {
   const [ent, op] = a.action.split('.'), d = a.details || {};
@@ -1356,6 +1439,7 @@ function auditWhat(a) {
   if (ent === 'profile') name = S.people[a.entity_id] || d.email || '';
   if (ent === 'team') name = S.teams[a.entity_id]?.name || d.name?.new || d.name || '';
   if (ent === 'pre_assignment') { name = d.email || ''; if (op === 'delete' && !a.actor_id) return 'Pre-assignment used at first sign-in' + (name ? ': ' + name : ''); }
+  if (ent === 'request' && op === 'insert' && d.is_direct) return 'Assigned by Partnerships: ' + (teamName(d.team_id) || 'a team') + (name ? ' · ' + name : '');
   if (ent === 'request' && !name) name = d.proposed_title?.new || d.proposed_title || '';
   if (ent === 'team_contact') {
     const em = d.email?.new || d.email || '', tn = teamName(d.team_id) || '';
@@ -1501,6 +1585,10 @@ function requestForm({ kind, event: e, date, edit, admin, id = crypto.randomUUID
     save.disabled = true; save.textContent = 'Sending…';
     const says = JSON.stringify(p); firstTry ??= says; if (!edit) p.request_id = id; // one ID per form: a repeat is saved once (NFR-31)
     const { data, error } = edit ? await sb.rpc('resubmit_request', { p_request_id: edit.request_id, p }) : await sb.rpc('submit_request', { p });
+    if (error && isTL() && /already has this event/.test(error.message)) { // the team that has it may be this one (CR-09)
+      await refresh().catch(() => {});
+      if (S.events.find((v) => v.event_id === p.event_id)?.assigned_team_id === myTeam()) return fail('Partnerships has just assigned this event to your team. You don\'t need to send a request.');
+    }
     if (error) return fail(errText(error));
     $('#dlg').close();
     if (data.repeat && says !== firstTry) toast('Your first try had already arrived, so that one was kept without your last changes. To change it, withdraw it and send a new one.', 1);
@@ -1572,7 +1660,7 @@ function tourSteps() {
   if (isAdmin()) s.push(
     { view: 'calendar', sel: '.ph button.pri', title: 'Add an event', body: 'Add events here. Open any event to edit it, mark it cancelled or reopen it. Published events go to the shared Google Calendars within 5 minutes.' },
     { view: 'finds', sel: '#main', title: 'New finds', body: 'Events found in the shared Google Calendars that are not in the app yet. Review and publish them, or dismiss them.' },
-    { view: 'approvals', sel: '#main', title: 'Approvals', body: 'Waiting requests by event date. Approve all or part of a request, send it back with a note, or decline. Teams asking to drop and late events show here too.' },
+    { view: 'approvals', sel: '#main', title: 'Approvals', body: 'Waiting requests by event date. Approve all or part of a request, send it back with a note, or decline. Teams asking to drop and late events show here too, and you can assign a team to a late event straight away.' },
     { view: 'ops', sel: '#main', title: 'Event ops', body: 'A checklist for each approved event, plus the QR intake link and the brief that the team sees in its pack.' },
     { view: 'teams', sel: '#main', title: 'Teams and people', body: 'Change roles and teams, pre-assign team leads and admins by email, keep each team’s account managers, and read the change history.' },
     { view: 'calendar', sel: '.who', title: 'Preview as another role', body: 'Preview as… shows the app exactly as a team lead or viewer sees it.' });
