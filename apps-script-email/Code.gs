@@ -4,11 +4,13 @@
  * When a team lead sends, changes or withdraws a request, or an admin decides on one, the database queues an email for
  * each person to be told. Every 5 minutes this script takes the queued emails, sends them one by one from the account
  * that owns the script, and reports each result. The database decides who gets what; this script writes and sends it.
+ * On Mondays at 8 AM the database also queues one email for each admin with the events that still need a team (CR-10).
  *
  * It can only send email. It cannot read the mailbox. Its only secret, EMAIL_TOKEN, is in Script Properties: never share
  * it or put it in the repository.
  *
- * Run in this order: sendTestEmail (only you get it), then turnOn. turnOff stops the emails.
+ * Run in this order: sendTestEmail (only you get it), then turnOn. turnOff stops the emails. sendTestMondayEmail sends you a
+ * sample of the Monday email.
  */
 
 const SUPABASE_URL = 'https://xwsyopnrlkojrhkntens.supabase.co';
@@ -32,6 +34,18 @@ function sendTestEmail() {
     admin_note: 'This is a sample. No one else received it.' } });
   MailApp.sendEmail({ to: me, subject: '[Test] ' + m.subject, body: m.text, htmlBody: m.html, name: SENDER_NAME });
   console.log('Test email sent to ' + me + '. If it looks right, run turnOn.');
+}
+
+/** Sends a sample of the Monday email to you, and only to you. The events in it are made up. It also checks the token. */
+function sendTestMondayEmail() {
+  const me = Session.getEffectiveUser().getEmail();
+  rpc_('email_status', { p_token: token_() });
+  const m = compose_({ kind: 'monday_list', name: '', details: { monday: '2027-01-18', next_monday: '2027-01-25', due: [
+    { title: 'Sample Trade Fair', start: '2027-01-21', end: '2027-01-23', venue: 'SMX Davao', city: 'Davao City', region: 'Mindanao', by: '2027-01-11' },
+    { title: 'Sample Food and Drinks Expo', start: '2027-01-28', end: '2027-01-30', venue: 'SMX Convention Center', city: 'Pasay', region: 'Metro Manila', by: '2027-01-18', waiting: ['Emerging 3'] }],
+    next: [{ title: 'Sample Business Expo', start: '2027-02-03', venue: 'IEC Pavilion 2', city: 'Cebu City', region: 'Cebu', by: '2027-01-25', waiting: ['Emerging 3', 'Expanding 1'] }] } });
+  MailApp.sendEmail({ to: me, subject: '[Test] ' + m.subject, body: m.text, htmlBody: m.html, name: SENDER_NAME });
+  console.log('Sample Monday email sent to ' + me + '. The events in it are made up.');
 }
 
 /** Switches the emails on. What happened before this moment sends no emails. */
@@ -112,6 +126,7 @@ const ASKS = [['attend', 'Attend'], ['booth', 'Booth'], ['speaking', 'Speaking s
 
 /** Builds the subject and the text and HTML versions. Everything people typed goes in as plain text (NFR-41). */
 function compose_(n) {
+  if (n.kind === 'monday_list') return composeMonday_(n);
   const k = KINDS[n.kind], d = n.details || {};
   if (!k) throw new Error('Unknown kind of email: ' + n.kind);
   const put = function (s) { return s.replace('{team}', function () { return d.team || 'A team'; }).replace('{event}', function () { return d.title || 'an event'; }); };
@@ -137,24 +152,62 @@ function compose_(n) {
   const shown = rows.filter(function (r) { return r[1] != null && String(r[1]).trim() !== ''; }).map(function (r) { return [r[0], String(r[1]).trim()]; });
 
   const link = APP_URL + '#' + (k.open !== 'event' ? k.open : d.event_id ? 'e-' + d.event_id : 'calendar');
-  const lead = put(k.lead), hello = 'Hi' + (n.name ? ' ' + String(n.name).trim().split(/\s+/)[0] : '') + ',';
+  const lead = put(k.lead), hello = hello_(n.name);
   const why = admin ? 'You get this because you are an admin of the Partnerships Events Calendar.' : direct ? 'You get this because you are a team lead of ' + (d.team || 'this team') + '.' : 'You get this because you or your team requested this event.';
   const subject = put(k.subject).replace(/\s+/g, ' ').trim().slice(0, 200);
 
   const text = hello + '\n\n' + lead + '\n\n' + shown.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n') + '\n\n' + k.button + ': ' + link + '\n\n' + why + ' Reply to this email to reach Partnerships.\n';
   const td = 'padding:8px 0;border-top:1px solid #e2eded;vertical-align:top;font-size:14px;line-height:1.5;';
-  const html = '<div style="background:#f6f8f8;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111928">'
+  const html = page_(hello, lead, '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">'
+    + shown.map(function (r) {
+      return '<tr><td style="' + td + 'width:120px;padding-right:12px;color:#66787c">' + esc_(r[0]) + '</td><td style="' + td + 'word-break:break-word">' + esc_(r[1]).replace(/\r?\n/g, '<br>') + '</td></tr>';
+    }).join('') + '</table>', link, k.button, why);
+  return { subject: subject, text: text, html: html };
+}
+
+/** The Monday email: the events with no team that are due now, and those due next Monday (CR-10, FR-79). */
+function composeMonday_(n) {
+  const d = n.details || {}, due = d.due || [], next = d.next || [], total = due.length + next.length;
+  const need = function (c) { return c + (c === 1 ? ' event needs a team' : ' events need a team'); };
+  const subject = !due.length ? need(next.length) + ' by next Monday' : need(due.length) + ' now' + (next.length ? ', ' + next.length + ' more by next Monday' : '');
+  const lead = total === 1 ? 'This event still has no team.' : 'These events still have no team.';
+  const why = 'You get this on Mondays because you are an admin of the Partnerships Events Calendar.';
+  const lists = [['Team needed today or overdue', due], ['Team needed by next Monday, ' + short_(d.next_monday).replace(/^Mon, /, ''), next]].filter(function (l) { return l[1].length; });
+  const place = function (e) { return [[e.venue, e.city].filter(Boolean).join(', '), e.region].filter(Boolean).join(' \u00b7 '); };
+  const when = function (e) { return dates_(e.start, e.end) + (e.time ? ', ' + e.time : ''); };
+  const by = function (e) { return short_(e.by) + (e.by < d.monday ? ' (overdue)' : ''); };
+  const waiting = function (e) { const w = e.waiting || []; return !w.length ? 'No team waiting' : w.length + (w.length === 1 ? ' team' : ' teams') + ' waiting: ' + w.join(', '); };
+  const url = function (e) { return APP_URL + '#' + (e.id ? 'e-' + e.id : 'calendar'); };
+
+  const text = hello_(n.name) + '\n\n' + lead + '\n\n' + lists.map(function (l) {
+    return l[0].toUpperCase() + '\n\n' + l[1].map(function (e) {
+      return [e.title, when(e), place(e), 'Team needed by ' + by(e) + '. ' + waiting(e) + '.', url(e)].filter(Boolean).join('\n');
+    }).join('\n\n');
+  }).join('\n\n') + '\n\nOpen Approvals: ' + APP_URL + '#approvals\n\n' + why + ' Reply to this email to reach Partnerships.\n';
+  const body = lists.map(function (l) {
+    return '<p style="margin:20px 0 6px;font-size:15px;line-height:1.5"><b>' + esc_(l[0]) + '</b></p>'
+      + '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">' + l[1].map(function (e) {
+        return '<tr><td style="padding:12px 0;border-top:1px solid #e2eded;font-size:14px;line-height:1.5;word-break:break-word">'
+          + '<a href="' + esc_(url(e)) + '" style="color:#006772;font-weight:bold;font-size:15px">' + esc_(e.title) + '</a><br>' + esc_(when(e))
+          + (place(e) ? '<br><span style="color:#66787c">' + esc_(place(e)) + '</span>' : '')
+          + '<br>Team needed by <b>' + esc_(by(e)) + '</b> \u00b7 ' + esc_(waiting(e)) + '</td></tr>';
+      }).join('') + '</table>';
+  }).join('');
+  return { subject: subject, text: text, html: page_(hello_(n.name), lead, body, APP_URL + '#approvals', 'Open Approvals', why) };
+}
+
+function hello_(name) { return 'Hi' + (name ? ' ' + String(name).trim().split(/\s+/)[0] : '') + ','; }
+
+/** The frame around every email. body is ready-made HTML; everything else is turned into plain text here. */
+function page_(hello, lead, body, link, button, why) {
+  return '<div style="background:#f6f8f8;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#111928">'
     + '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px">'
     + '<div style="font-size:13px;color:#66787c;padding-bottom:12px">Partnerships Events Calendar</div>'
     + '<p style="margin:0 0 8px;font-size:15px;line-height:1.5">' + esc_(hello) + '</p>'
     + '<p style="margin:0 0 16px;font-size:15px;line-height:1.5"><b>' + esc_(lead) + '</b></p>'
-    + '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">'
-    + shown.map(function (r) {
-      return '<tr><td style="' + td + 'width:120px;padding-right:12px;color:#66787c">' + esc_(r[0]) + '</td><td style="' + td + 'word-break:break-word">' + esc_(r[1]).replace(/\r?\n/g, '<br>') + '</td></tr>';
-    }).join('') + '</table>'
-    + '<p style="margin:20px 0"><a href="' + esc_(link) + '" style="display:inline-block;background:#023844;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 20px;border-radius:8px">' + esc_(k.button) + '</a></p>'
+    + body
+    + '<p style="margin:20px 0"><a href="' + esc_(link) + '" style="display:inline-block;background:#023844;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 20px;border-radius:8px">' + esc_(button) + '</a></p>'
     + '<p style="margin:0;font-size:12px;line-height:1.5;color:#66787c">' + esc_(why) + ' Reply to this email to reach Partnerships.</p></div></div>';
-  return { subject: subject, text: text, html: html };
 }
 
 function esc_(s) {
@@ -175,6 +228,9 @@ function dates_(a, b) {
   };
   return !a ? '' : !b || b === a ? one(a) : one(a) + ' to ' + one(b);
 }
+
+/** 2027-01-18 as "Mon, Jan 18". */
+function short_(s) { return dates_(s).replace(/, \d{4}$/, ''); }
 
 // ---------------------------------------------------------------- helpers
 

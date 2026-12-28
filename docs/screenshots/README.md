@@ -22,3 +22,4 @@ Screens from the current Partnerships Events Calendar artifact, rendered with it
 | uc01-sign-in-webapp.png | UC 01 Sign in and sign out | Web app: sign-in page with Google and the email link (CR-06) | Everyone |
 | uc19-email.png | UC 19 Send email notifications | Sample emails: a new request (Admin) and a decision (Team Lead) (CR-07) | Admin, Team Lead |
 | uc21-assign-team.png | UC 21 Assign a team directly | Web app: Assign a team button and form, sample data (CR-09) | Admin |
+| uc19-monday-email.png | UC 19 Send email notifications | The Monday email to admins, made-up events (CR-10) | Admin |

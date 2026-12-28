@@ -206,6 +206,9 @@ async function once(key, fn) {
 // ------------------------------------------------------------------ status logic
 const queueOf = (eventId) => S.creqs.filter((r) => r.kind === 'join' && r.event_id === eventId && ['pending', 'revise'].includes(r.status))
   .sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+// Events that still need a team although their assign-by Monday has come (FR-36). The number beside Approvals counts them too (CR-10).
+const lateEvents = (today = manilaToday()) => S.events.filter((e) => e.status !== 'cancelled' && !e.assigned_team_id && !e.partnerships_only && e.start_date >= today && e.assign_by <= today);
+const waitingText = (reqs, late) => [reqs && reqs + ' request' + (reqs > 1 ? 's' : '') + ' waiting', late && late + (late > 1 ? ' events need a team' : ' event needs a team')].filter(Boolean).join(', ');
 const proposals = () => S.creqs.filter((r) => r.kind === 'propose' && !r.event_id);
 function evState(e) {
   if (e.status === 'cancelled') return 'cancelled';
@@ -356,8 +359,8 @@ function tabsFor() {
   const t = [['calendar', 'Calendar']];
   if (isTL()) t.push(['my', 'My team']);
   if (isAdmin()) {
-    const n = S.reqs.filter((r) => r.status === 'pending').length;
-    t.push(['approvals', 'Approvals', n], ['finds', 'New finds', newFinds().length], ['ops', 'Event ops'], ['teams', 'Teams']);
+    const reqs = S.reqs.filter((r) => r.status === 'pending').length, late = lateEvents().length;
+    t.push(['approvals', 'Approvals', reqs + late, waitingText(reqs, late)], ['finds', 'New finds', newFinds().length], ['ops', 'Event ops'], ['teams', 'Teams']);
   }
   return t;
 }
@@ -417,8 +420,8 @@ function render() {
   $('#app').replaceChildren(previewFrame() || '', h('div', { class: 'shell' + (previewing() ? ' previewing' : '') },
     h('aside', { class: 'side', 'aria-label': 'Calendar sections' },
       h('div', { class: 'brand' }, h('img', { class: 'logo', src: import.meta.env.BASE_URL + 'logo.svg', alt: '', width: 30, height: 30 }), h('span', {}, 'Partnerships', h('small', {}, 'Events calendar'))),
-      h('nav', { id: 'tabs', 'aria-label': 'Views' }, tabs.map(([k, l, n]) => h('a', { href: '#' + k, 'aria-current': S.view === k ? 'page' : null },
-        icon(k), h('span', {}, l), n ? h('span', { class: 'n' }, String(n)) : null))),
+      h('nav', { id: 'tabs', 'aria-label': 'Views' }, tabs.map(([k, l, n, tip]) => h('a', { href: '#' + k, 'aria-current': S.view === k ? 'page' : null },
+        icon(k), h('span', {}, l), n ? h('span', { class: 'n', title: tip || null }, String(n)) : null))),
       h('div', { class: 'who' }, h('span', { class: 'chip' }, roleChip()), h('span', { class: 'small' }, S.profile.full_name || S.profile.email),
         realAdmin() && !previewing() ? h('button', { type: 'button', onclick: previewForm }, 'Preview as…') : null,
         h('button', { type: 'button', id: 'replay', onclick: () => startTour() }, 'Replay tutorial'),
@@ -1004,10 +1007,10 @@ function viewApprovals() {
   const today = manilaToday(), start = (r) => (r.kind === 'join' ? evOfReq(r)?.start_date : r.proposed_start) || '';
   const pend = S.reqs.filter((r) => r.status === 'pending').sort((a, b) => (start(a) < start(b) ? -1 : start(a) > start(b) ? 1 : 0));
   const drops = S.reqs.filter((r) => r.drop_asked && ['approved', 'partial'].includes(r.status));
-  const late = S.events.filter((e) => e.status !== 'cancelled' && !e.assigned_team_id && !e.partnerships_only && e.start_date >= today && e.assign_by <= today);
+  const late = lateEvents(today);
   const reqById = Object.fromEntries(S.reqs.map((r) => [r.request_id, r]));
   const recent = [...S.decList].reverse().slice(0, 12).filter((d) => reqById[d.request_id]);
-  return [h('div', { class: 'bar' }, h('h2', {}, pend.length ? pend.length + ' request' + (pend.length > 1 ? 's' : '') + ' waiting' : 'Nothing waiting')),
+  return [h('div', { class: 'bar' }, h('h2', {}, waitingText(pend.length, late.length) || 'Nothing waiting')),
     drops.length ? h('section', {}, h('h3', {}, 'Teams asking to drop'), h('ol', { class: 'q' }, drops.map((r) => h('li', { class: 'top' },
       h('div', { class: 'hd' }, teamName(r.team_id) + ': ' + reqTitle(r)), h('div', { class: 'small mut' }, 'Asked ' + when(r.drop_asked_at)),
       h('div', { class: 'acts' }, h('a', { href: '#e-' + r.event_id }, 'Open event'), h('button', { type: 'button', class: 'warn', onclick: () => dropTeam(evOfReq(r)) }, 'Drop ' + teamName(r.team_id))))))) : null,
@@ -1430,7 +1433,7 @@ async function loadAudit() {
 }
 const ENTITY = { event: 'Event', request: 'Request', decision: 'Decision', profile: 'Person', team: 'Team', event_ops: 'Event ops', calendar_sync: 'Calendar sync', pre_assignment: 'Pre-assignment', event_find: 'New find', team_contact: 'Account manager', event_invite: 'Invite', backup: 'Backup', email_notification: 'Email' };
 const MAILKIND = { new_request: 'New request', new_proposal: 'New proposal', resubmitted: 'Resubmitted request', drop_asked: 'Drop request', withdrawn: 'Withdrawn request',
-  approved: 'Approved', approved_changes: 'Approved with changes', declined: 'Declined', sent_back: 'Sent back for changes', team_dropped: 'Team dropped', event_cancelled: 'Event cancelled', assigned: 'Assigned by Partnerships' };
+  approved: 'Approved', approved_changes: 'Approved with changes', declined: 'Declined', sent_back: 'Sent back for changes', team_dropped: 'Team dropped', event_cancelled: 'Event cancelled', assigned: 'Assigned by Partnerships', monday_list: 'Monday email' };
 const VERB = { insert: 'added', update: 'changed', delete: 'deleted' };
 function auditWhat(a) {
   const [ent, op] = a.action.split('.'), d = a.details || {};
@@ -1660,7 +1663,7 @@ function tourSteps() {
   if (isAdmin()) s.push(
     { view: 'calendar', sel: '.ph button.pri', title: 'Add an event', body: 'Add events here. Open any event to edit it, mark it cancelled or reopen it. Published events go to the shared Google Calendars within 5 minutes.' },
     { view: 'finds', sel: '#main', title: 'New finds', body: 'Events found in the shared Google Calendars that are not in the app yet. Review and publish them, or dismiss them.' },
-    { view: 'approvals', sel: '#main', title: 'Approvals', body: 'Waiting requests by event date. Approve all or part of a request, send it back with a note, or decline. Teams asking to drop and late events show here too, and you can assign a team to a late event straight away.' },
+    { view: 'approvals', sel: '#main', title: 'Approvals', body: 'Waiting requests by event date. Approve all or part of a request, send it back with a note, or decline. Teams asking to drop and late events show here too, and you can assign a team to a late event straight away. The number in the menu counts waiting requests and late events.' },
     { view: 'ops', sel: '#main', title: 'Event ops', body: 'A checklist for each approved event, plus the QR intake link and the brief that the team sees in its pack.' },
     { view: 'teams', sel: '#main', title: 'Teams and people', body: 'Change roles and teams, pre-assign team leads and admins by email, keep each team’s account managers, and read the change history.' },
     { view: 'calendar', sel: '.who', title: 'Preview as another role', body: 'Preview as… shows the app exactly as a team lead or viewer sees it.' });

@@ -7,12 +7,15 @@ This Google Apps Script emails people about requests and decisions, within about
 | Every admin | A team lead requests an event, proposes one, resubmits a request, asks to be dropped, or withdraws |
 | The team lead who submitted | An admin approves, approves with changes, declines, sends back or drops, or the event is cancelled |
 | The team's team leads | An admin assigns the team to an event directly, without a request (CR-09) |
+| Every admin, Mondays at 8 AM | An event has no team and its assign-by date is that day, has passed, or is the next Monday (CR-10) |
 
 - The database queues the emails when the action is saved. A problem with an email never stops the action.
 - If the person who submitted is not a team lead of that team (for example when an admin sent the request for the team),
   the team's current team leads get the email.
 - Making an event Partnerships-only drops the team and declines open requests, so those team leads get an email too.
-- Requests for events marked as test send no emails.
+- Requests for events marked as test send no emails. Test events are not in the Monday email.
+- The Monday email needs `supabase/migrations/20261228000017_monday_email.sql`. A scheduled job in the database queues it, and this
+  script sends it. When no event needs a team, nothing is sent.
 - The emails come from the account that owns this script, with the name **Partnerships Events Calendar**. Replies go to it.
 - The script can only send email. It cannot read the mailbox.
 
@@ -36,7 +39,8 @@ This Google Apps Script emails people about requests and decisions, within about
 
 | To | Do |
 | --- | --- |
-| Stop all emails | Run `turnOff`. Actions saved while the emails are off are skipped. |
+| Stop all emails | Run `turnOff`. Actions saved while the emails are off are skipped. The Monday email stops too. |
+| See what the Monday email looks like | Run `sendTestMondayEmail`. Only you get it, with made-up events. |
 | Start again | Run `turnOn`. |
 | See if it is on, and how many were sent or failed | Run `checkStatus`. |
 | See a failed email | The change history on the Teams page. |
