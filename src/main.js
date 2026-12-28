@@ -68,6 +68,7 @@ const isAdmin = () => role() === 'admin';
 const isTL = () => role() === 'team_lead';
 const myTeam = () => (!isTL() ? null : previewing() ? S.profile.preview_team_id : S.profile.team_id);
 const teamName = (id) => S.teams[id]?.name || '';
+const teamList = () => Object.values(S.teams).sort((a, b) => a.sort_order - b.sort_order || a.team_id - b.team_id); // the saved order, not the order of the IDs
 
 // ------------------------------------------------------------------ data
 async function loadProfile() {
@@ -376,7 +377,7 @@ function previewFrame() {
 // Choose a role to preview (FR-47).
 function previewForm() {
   const roleSel = h('select', {}, h('option', { value: 'team_lead' }, 'Team lead'), h('option', { value: 'viewer' }, 'Viewer'));
-  const teamSel = h('select', {}, h('option', { value: '' }, 'Pick a team'), Object.values(S.teams).map((t) => h('option', { value: t.team_id }, t.name)));
+  const teamSel = h('select', {}, h('option', { value: '' }, 'Pick a team'), teamList().map((t) => h('option', { value: t.team_id }, t.name)));
   const teamField = field('Team', teamSel);
   roleSel.addEventListener('change', () => { teamField.hidden = roleSel.value !== 'team_lead'; });
   const err = h('p', { class: 'err', hidden: true, role: 'alert' });
@@ -1180,7 +1181,7 @@ function viewTeams() {
     h('div', { class: 'who2' }, h('b', {}, (u.full_name || u.email) + (u.user_id === S.session.user.id ? ' (you)' : '')), u.full_name ? h('span', { class: 'small mut' }, u.email) : null),
     h('span', { class: 'chip' + (u.role === 'admin' ? ' s-reserved' : u.role === 'team_lead' ? ' s-open' : '') }, ROLELABEL[u.role]),
     h('button', { type: 'button', 'aria-label': 'Change role or team for ' + (u.full_name || u.email), onclick: () => userForm(u) }, 'Change'));
-  const teams = Object.values(S.teams);
+  const teams = teamList();
   const upcoming = (id) => S.events.filter((e) => e.assigned_team_id === id && (e.end_date || e.start_date) >= today && e.status !== 'cancelled').length;
   const noLead = teams.filter((t) => !S.users.some((u) => u.role === 'team_lead' && u.team_id === t.team_id));
   const search = h('input', { type: 'search', placeholder: 'Find a person by name or email', 'aria-label': 'Find a person', value: S.userSearch,
@@ -1212,7 +1213,7 @@ const APP_URL = 'https://fc-partnerships.github.io/partnerships-events-calendar/
 const preLabel = (x) => (x.role === 'admin' ? 'Admin' : 'Team lead · ' + teamName(x.team_id));
 function roleTeamFields(roleVal, teamVal) {
   const roleSel = h('select', {}, h('option', { value: 'team_lead', selected: roleVal === 'team_lead' || null }, 'Team lead'), h('option', { value: 'admin', selected: roleVal === 'admin' || null }, 'Admin'));
-  const teamSel = h('select', {}, h('option', { value: '' }, 'Pick a team'), Object.values(S.teams).map((t) => h('option', { value: t.team_id, selected: teamVal === t.team_id || null }, t.name)));
+  const teamSel = h('select', {}, h('option', { value: '' }, 'Pick a team'), teamList().map((t) => h('option', { value: t.team_id, selected: teamVal === t.team_id || null }, t.name)));
   const teamField = field('Team', teamSel);
   const sync = () => { teamField.hidden = roleSel.value !== 'team_lead'; };
   roleSel.addEventListener('change', sync); sync();
@@ -1282,7 +1283,7 @@ async function preRemoveNow(x) {
 function userForm(u) {
   const nameIn = h('input', { value: u.full_name || '', maxlength: 100, placeholder: 'Full name (optional)' });
   const roleSel = h('select', {}, Object.entries(ROLELABEL).map(([k, l]) => h('option', { value: k, selected: u.role === k || null }, l)));
-  const teamSel = h('select', {}, h('option', { value: '' }, 'Pick a team'), Object.values(S.teams).map((t) => h('option', { value: t.team_id, selected: u.team_id === t.team_id || null }, t.name)));
+  const teamSel = h('select', {}, h('option', { value: '' }, 'Pick a team'), teamList().map((t) => h('option', { value: t.team_id, selected: u.team_id === t.team_id || null }, t.name)));
   const teamField = field('Team', teamSel);
   const sync = () => { teamField.hidden = roleSel.value !== 'team_lead'; };
   roleSel.addEventListener('change', sync); sync();
@@ -1455,7 +1456,7 @@ function requestForm({ kind, event: e, date, edit, admin, id = crypto.randomUUID
   const today = manilaToday(), a = edit ? reqAsks(edit) : { attend: true };
   const inp = (v, at) => h('input', { value: v ?? '', ...at });
   const teamSel = h('select', { required: true }, h('option', { value: '' }, 'Pick a team'),
-    Object.values(S.teams).filter((t) => t.is_active !== false).map((t) => h('option', { value: t.team_id }, t.name)));
+    teamList().filter((t) => t.is_active !== false).map((t) => h('option', { value: t.team_id }, t.name)));
   const P = edit || {};
   const F = { proposed_title: inp(P.proposed_title, { required: true, maxlength: 200, placeholder: 'Event name' }),
     proposed_start: inp(P.proposed_start || date, { type: 'date', required: true, min: today }),
