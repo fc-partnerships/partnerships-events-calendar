@@ -1,0 +1,44 @@
+%%{init: {"layout": "elk"}}%%
+flowchart TB
+  classDef ent fill:#ffffff,stroke:#023844,stroke-width:2px,color:#111928
+  classDef proc fill:#EBF7F7,stroke:#006772,color:#111928
+  classDef store fill:#F6F8F8,stroke:#66787C,color:#111928
+  E1["E1 Admins (web browser)"]:::ent
+  E7["E7 Partnerships Ops (Google Sheet + scheduled Claude task)"]:::ent
+  P81("8.1 Read events for Ops"):::proc
+  P82("8.2 Compare with the last agreed values"):::proc
+  P83("8.3 Write updates to the Sheet"):::proc
+  P84("8.4 Read the Ops copy"):::proc
+  P85("8.5 Save the sync result"):::proc
+  P86("8.6 Confirm changes from Ops"):::proc
+  D1[("D1 profiles")]:::store
+  D2[("D2 teams")]:::store
+  D3[("D3 events")]:::store
+  D8[("D8 audit_log")]:::store
+  D11[("D11 event_invites")]:::store
+  D12[("D12 event_finds")]:::store
+  D14[("D14 ops_links")]:::store
+  D15[("D15 ops_changes")]:::store
+  D3 -- "Event record" --> P81
+  D2 -- "Team" --> P81
+  D11 -- "Invite" --> P81
+  D14 -- "Ops link" --> P81
+  P81 -- "Web app values" --> P82
+  E7 -- "Ops events, Update result" --> P84
+  P84 -- "Ops values" --> P82
+  P82 -- "Updates for Ops" --> P83
+  P83 -- "Ops event update" --> E7
+  P82 -- "Sync changes" --> P85
+  D12 -- "Find" --> P85
+  P85 -- "Event record" --> D3
+  P85 -- "Find" --> D12
+  P85 -- "Ops link" --> D14
+  P85 -- "Ops change" --> D15
+  P85 -- "Audit entry" --> D8
+  D15 -- "Ops change" --> P86
+  D1 -- "Profile" --> P86
+  P86 -- "Ops changes list" --> E1
+  E1 -- "Ops change decision" --> P86
+  P86 -- "Event record" --> D3
+  P86 -- "Ops change" --> D15
+  P86 -- "Audit entry" --> D8

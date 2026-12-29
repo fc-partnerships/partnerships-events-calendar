@@ -70,7 +70,9 @@ erDiagram
   }
   event_finds {
     uuid find_id PK
+    find_source source
     varchar gcal_event_id
+    varchar ops_id
     date start_date
     find_status status
     uuid event_id FK
@@ -83,6 +85,21 @@ erDiagram
     uuid recipient_id FK
     uuid actor_id FK
     notification_status status
+  }
+  ops_links {
+    uuid event_id PK,FK
+    varchar ops_id
+    jsonb web_values
+    jsonb ops_values
+    uuid linked_by FK
+  }
+  ops_changes {
+    uuid change_id PK
+    uuid event_id FK
+    ops_change_kind kind
+    varchar ops_value
+    ops_change_status status
+    uuid decided_by FK
   }
   audit_log {
     bigint audit_id PK
@@ -121,3 +138,7 @@ erDiagram
   requests |o--o{ email_notifications : "is emailed about"
   profiles ||--o{ email_notifications : "receives"
   profiles |o--o{ email_notifications : "causes"
+  events ||--o| ops_links : "is linked to Ops"
+  profiles |o--o{ ops_links : "links"
+  events ||--o{ ops_changes : "has changes from Ops"
+  profiles |o--o{ ops_changes : "decides"

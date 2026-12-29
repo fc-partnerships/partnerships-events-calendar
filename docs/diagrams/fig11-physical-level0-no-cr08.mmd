@@ -8,6 +8,7 @@ flowchart LR
   E3["E3 Viewers (web browser)"]:::ent
   E4["E4 Google sign-in"]:::ent
   E5["E5 Google Calendar API"]:::ent
+  E7["E7 Partnerships Ops (Google Sheet + scheduled Claude task)"]:::ent
   P1("1.0 Sign-in and Teams pages (Apps Script + Supabase Auth)"):::proc
   P2("2.0 Calendar page and event form"):::proc
   P3("3.0 Request and proposal forms"):::proc
@@ -15,6 +16,7 @@ flowchart LR
   P5("5.0 Event ops and My team pages (Storage)"):::proc
   P6("6.0 Apps Script calendar sync"):::proc
   P7("7.0 Apps Script email sender"):::proc
+  P8("8.0 Apps Script Ops sync and Approvals page"):::proc
   D1[("D1 profiles")]:::store
   D2[("D2 teams")]:::store
   D3[("D3 events")]:::store
@@ -28,6 +30,8 @@ flowchart LR
   D11[("D11 event_invites")]:::store
   D12[("D12 event_finds")]:::store
   D13[("D13 email_notifications")]:::store
+  D14[("D14 ops_links")]:::store
+  D15[("D15 ops_changes")]:::store
   E1 -- "Sign-in details, Tutorial progress, Role and team assignment, Team details, Preview choice, Role pre-assignment, Account manager list" --> P1
   E2 -- "Sign-in details, Tutorial progress, Account manager list" --> P1
   E3 -- "Sign-in details, Tutorial progress" --> P1
@@ -117,3 +121,19 @@ flowchart LR
   D3 -- "Event record" --> P7
   D4 -- "Request record" --> P7
   P7 -- "Decision email" --> E2
+  D1 -- "Profile" --> P8
+  D2 -- "Team" --> P8
+  D3 -- "Event record" --> P8
+  P8 -- "Event record" --> D3
+  D11 -- "Invite" --> P8
+  D12 -- "Find" --> P8
+  P8 -- "Find" --> D12
+  P8 -- "Audit entry" --> D8
+  D14 -- "Ops link" --> P8
+  P8 -- "Ops link" --> D14
+  D15 -- "Ops change" --> P8
+  P8 -- "Ops change" --> D15
+  P8 -- "Ops event update" --> E7
+  E7 -- "Ops events, Update result" --> P8
+  P8 -- "Ops changes list" --> E1
+  E1 -- "Ops change decision" --> P8

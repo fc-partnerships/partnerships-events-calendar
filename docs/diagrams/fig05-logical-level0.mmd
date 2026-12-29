@@ -9,6 +9,7 @@ flowchart LR
   E4["E4 Identity Provider"]:::ent
   E5["E5 Shared Calendars"]:::ent
   E6["E6 Slack"]:::ent
+  E7["E7 Partnerships Ops"]:::ent
   P1("1.0 Manage Users and Access"):::proc
   P2("2.0 Manage Events"):::proc
   P3("3.0 Submit Requests and Proposals"):::proc
@@ -16,6 +17,7 @@ flowchart LR
   P5("5.0 Manage Event Ops and Packs"):::proc
   P6("6.0 Publish to Shared Calendars"):::proc
   P7("7.0 Send Notifications"):::proc
+  P8("8.0 Sync with Partnerships Ops"):::proc
   D1[("D1 Profiles")]:::store
   D2[("D2 Teams")]:::store
   D3[("D3 Events")]:::store
@@ -29,6 +31,8 @@ flowchart LR
   D11[("D11 Event Invites")]:::store
   D12[("D12 Event Finds")]:::store
   D13[("D13 Email Notifications")]:::store
+  D14[("D14 Ops Links")]:::store
+  D15[("D15 Ops Changes")]:::store
   E1 -- "Sign-in details, Tutorial progress, Role and team assignment, Team details, Preview choice, Role pre-assignment, Account manager list" --> P1
   E2 -- "Sign-in details, Tutorial progress, Account manager list" --> P1
   E3 -- "Sign-in details, Tutorial progress" --> P1
@@ -121,3 +125,19 @@ flowchart LR
   D8 -- "Audit entry" --> P7
   P7 -- "Event announcement" --> E6
   E6 -- "Post result" --> P7
+  D1 -- "Profile" --> P8
+  D2 -- "Team" --> P8
+  D3 -- "Event record" --> P8
+  P8 -- "Event record" --> D3
+  D11 -- "Invite" --> P8
+  D12 -- "Find" --> P8
+  P8 -- "Find" --> D12
+  P8 -- "Audit entry" --> D8
+  D14 -- "Ops link" --> P8
+  P8 -- "Ops link" --> D14
+  D15 -- "Ops change" --> P8
+  P8 -- "Ops change" --> D15
+  P8 -- "Ops event update" --> E7
+  E7 -- "Ops events, Update result" --> P8
+  P8 -- "Ops changes list" --> E1
+  E1 -- "Ops change decision" --> P8
