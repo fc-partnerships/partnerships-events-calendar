@@ -15,6 +15,9 @@ alter table public.requests add constraint join_fee_amount_ok check (join_fee_am
 
 -- =============================================================== 2. what needs spend approval (FR-38, OQ-04)
 -- A sponsorship, a booth, a speaking slot, collaterals or giveaways, and any fee to join. Decisions already saved are worked out again.
+-- Newer Postgres versions refuse to change this table while a function takes a whole decision as input. Section 4 puts it back,
+-- in the same transaction, so the emails never miss it.
+drop function if exists public.queue_emails(public.notification_kind, public.requests, public.decisions);
 alter table public.decisions add column if not exists ok_join_fee boolean;
 alter table public.decisions drop column if exists needs_spend_approval;
 alter table public.decisions add column needs_spend_approval boolean generated always as
@@ -400,4 +403,5 @@ union all select 'speaking slots and fees need spend approval', exists (select 1
 union all select 'only signed-in people can use the forms', has_function_privilege('authenticated', 'public.decide_request(uuid, text, jsonb, text)', 'execute')
   and not has_function_privilege('anon', 'public.decide_request(uuid, text, jsonb, text)', 'execute')
   and not has_function_privilege('anon', 'public.assign_team(jsonb)', 'execute')
-  and not has_function_privilege('authenticated', 'public.fee_amount(boolean, text)', 'execute');
+  and not has_function_privilege('authenticated', 'public.fee_amount(boolean, text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.queue_emails(public.notification_kind, public.requests, public.decisions)', 'execute');
