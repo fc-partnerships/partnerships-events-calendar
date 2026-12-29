@@ -46,11 +46,13 @@ search for the title. Each row is on its own line. Add it again from the web app
 1. Create a spare Supabase project, and run every file in `supabase/migrations` in order.
 2. Unzip the backup and run the whole `.sql` file in the SQL Editor. If it is too long for the editor, use
    `psql "<connection string>" -f <file>`.
+   A backup made **before version 1.17.0** stops with "cannot truncate a table referenced in a foreign key constraint", and nothing is
+   changed. In the `.sql` file, find the line that starts with `truncate table`, put ` cascade` before the `;` at its end, and run it again.
 3. The last result lists each table with two numbers, in the backup and in the project. They should match.
 4. Delete the spare project when you are done. It holds real names and emails.
 
-If the new project will replace the live one, also: put its address and publishable key in `src/config.js` and in the three
-Apps Scripts, add the `signin-code` function and its secret, make a new sync token and backup token, set the sign-in
+If the new project will replace the live one, also: put its address and publishable key in `src/config.js` and in every
+Apps Script that uses them, add the `signin-code` function and its secret, make new tokens for the Apps Scripts, set the sign-in
 addresses (**Authentication → URL Configuration**) and email sending, and turn off the old project. Everyone signs in again.
 
 **Replace everything in the live project** (last resort: all changes since the backup are lost):

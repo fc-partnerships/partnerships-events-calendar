@@ -80,7 +80,7 @@ async function loadProfile() {
 async function loadAll() {
   const none = Promise.resolve({ data: [] }), viewer = role() === 'viewer';
   // Full request rows and decisions: Row Level Security returns only the user's own team's (admins: all).
-  const [teams, events, creqs, reqs, decs, people, ops, photos, pre, sync, finds, contacts, invites] = await Promise.all([
+  const [teams, events, creqs, reqs, decs, people, ops, photos, pre, sync, finds, contacts, invites, opsCh, opsLk, opsRun] = await Promise.all([
     sb.from('teams').select('*').order('sort_order'),
     sb.from('events').select('*').order('start_date'),
     viewer ? none : sb.rpc('calendar_requests'),
@@ -95,12 +95,18 @@ async function loadAll() {
     role() === 'admin' ? sb.from('event_finds').select('*').order('start_date') : none,
     viewer ? none : sb.from('team_contacts').select('*').order('name', { nullsFirst: false }),
     role() === 'admin' ? sb.from('event_invites').select('*').order('requested_at') : none,
+    role() === 'admin' ? sb.from('ops_changes').select('*').eq('status', 'waiting').order('found_at') : none,
+    role() === 'admin' ? sb.from('ops_links').select('event_id, ops_id, web_values, synced_at') : none,
+    role() === 'admin' ? sb.from('audit_log').select('outcome, details, created_at').eq('action', 'ops_sync.run').order('created_at', { ascending: false }).limit(1) : none,
   ]);
   for (const r of [teams, events, creqs, reqs, decs, people, ops, photos]) if (r.error) throw r.error;
   S.pre = pre.error ? [] : pre.data || []; // empty until migration 5 is run
   S.finds = finds.error ? [] : finds.data || []; // empty until migration 7 is run (CR-05)
   S.contacts = contacts.error ? [] : contacts.data || []; // empty until migration 8 is run (CR-03)
   S.invites = invites.error ? [] : invites.data || [];
+  S.opsChanges = opsCh.error ? [] : opsCh.data || []; // empty until migration 19 is run (CR-12)
+  S.opsLinks = opsLk.error ? null : Object.fromEntries((opsLk.data || []).map((l) => [l.event_id, l]));
+  S.opsRun = opsRun.error ? null : (opsRun.data || [])[0] || null;
   S.sync = {}; // latest calendar sync result per event (CR-04)
   for (const a of sync.error ? [] : sync.data || []) if (!S.sync[a.entity_id]) S.sync[a.entity_id] = a;
   S.ops = Object.fromEntries((ops.data || []).map((o) => [o.event_id, o]));
@@ -134,7 +140,7 @@ function subscribe() {
   if (channel) return;
   // Live updates (NFR-19): any change the user may see triggers a quiet reload.
   channel = sb.channel('calendar-changes');
-  for (const table of ['events', 'requests', 'decisions', 'event_ops', 'profiles', 'teams', 'pre_assignments', 'event_finds', 'team_contacts', 'event_invites']) {
+  for (const table of ['events', 'requests', 'decisions', 'event_ops', 'profiles', 'teams', 'pre_assignments', 'event_finds', 'team_contacts', 'event_invites', 'ops_changes', 'ops_links']) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table }, scheduleReload);
   }
   channel.subscribe();
@@ -210,7 +216,8 @@ const queueOf = (eventId) => S.creqs.filter((r) => r.kind === 'join' && r.event_
   .sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
 // Events that still need a team although their assign-by Monday has come (FR-36). The number beside Approvals counts them too (CR-10).
 const lateEvents = (today = manilaToday()) => S.events.filter((e) => e.status !== 'cancelled' && !e.assigned_team_id && !e.partnerships_only && e.start_date >= today && e.assign_by <= today);
-const waitingText = (reqs, late) => [reqs && reqs + ' request' + (reqs > 1 ? 's' : '') + ' waiting', late && late + (late > 1 ? ' events need a team' : ' event needs a team')].filter(Boolean).join(', ');
+const waitingText = (reqs, late, ops = 0) => [reqs && reqs + ' request' + (reqs > 1 ? 's' : '') + ' waiting', late && late + (late > 1 ? ' events need a team' : ' event needs a team'), ops && ops + ' change' + (ops > 1 ? 's' : '') + ' from Ops'].filter(Boolean).join(', ');
+const opsWaiting = () => (S.opsChanges || []).filter((c) => S.events.some((e) => e.event_id === c.event_id));
 const proposals = () => S.creqs.filter((r) => r.kind === 'propose' && !r.event_id);
 function evState(e) {
   if (e.status === 'cancelled') return 'cancelled';
@@ -361,8 +368,8 @@ function tabsFor() {
   const t = [['calendar', 'Calendar']];
   if (isTL()) t.push(['my', 'My team']);
   if (isAdmin()) {
-    const reqs = S.reqs.filter((r) => r.status === 'pending').length, late = lateEvents().length;
-    t.push(['approvals', 'Approvals', reqs + late, waitingText(reqs, late)], ['finds', 'New finds', newFinds().length], ['ops', 'Event ops'], ['teams', 'Teams']);
+    const reqs = S.reqs.filter((r) => r.status === 'pending').length, late = lateEvents().length, ops = opsWaiting().length;
+    t.push(['approvals', 'Approvals', reqs + late + ops, waitingText(reqs, late, ops)], ['finds', 'New finds', newFinds().length], ['ops', 'Event ops'], ['teams', 'Teams']);
   }
   return t;
 }
@@ -691,7 +698,7 @@ function eventBody(e) {
   if (isAdmin() && e.assigned_team_id) out.push(inviteBox(e));
   if (isAdmin()) out.push(h('div', { class: 'acts' }, h('button', { type: 'button', onclick: () => eventForm({ event: e }) }, 'Edit event'),
     e.status === 'cancelled' ? h('button', { type: 'button', onclick: () => setCancelled(e, false) }, 'Reopen')
-      : h('button', { type: 'button', class: 'warn', onclick: () => setCancelled(e, true) }, 'Mark cancelled')), pshipBox(e, q), gcalBox(e));
+      : h('button', { type: 'button', class: 'warn', onclick: () => setCancelled(e, true) }, 'Mark cancelled')), pshipBox(e, q), gcalBox(e), opsBox(e));
   if (e.assigned_team_id) {
     const own = isTL() && e.assigned_team_id === myTeam(), ar = S.reqs.find((r) => r.request_id === e.assigned_request_id);
     if (own || isAdmin()) out.push(h('div', { class: 'card' }, h('b', {}, own ? 'Your team has this event.' : 'Assigned to ' + teamName(e.assigned_team_id)),
@@ -768,7 +775,7 @@ function eventForm({ event: e, date, find, id: newId = crypto.randomUUID() }) {
     }
     if (error) return fail(errText(error));
     $('#dlg').close();
-    toast(e ? 'Saved. The shared calendar updates within 5 minutes.' : find ? 'Published as Open. The calendar entry is now the event\'s; it updates within 5 minutes.'
+    toast(e ? 'Saved. The shared calendar updates within 5 minutes.' : find ? (find.source === 'ops' ? 'Published as Open and linked to ' + find.ops_id + ' in Partnerships Ops.' : 'Published as Open. The calendar entry is now the event\'s; it updates within 5 minutes.')
       : 'Event added as Open. It goes on the shared calendar within 5 minutes.');
     await refresh().catch((x) => toast(errText(x), 1));
     location.hash = '#e-' + id;
@@ -779,7 +786,7 @@ function eventForm({ event: e, date, find, id: newId = crypto.randomUUID() }) {
     h('div', { class: 'f2' }, field('Venue', F.venue), field('City', F.city)),
     h('div', { class: 'f2' }, field('Type', F.event_type), field('Organizer', F.organizer)),
     field('Link', F.url), field('Notes for teams', F.notes),
-    e ? null : h('p', { class: 'small mut', style: 'margin:0' }, (find ? 'Publishing takes over the entry in the ' + CALNAME[find.gcal_calendar] + ' calendar, so it is not listed twice. ' : '')
+    e ? null : h('p', { class: 'small mut', style: 'margin:0' }, (find?.source === 'ops' ? 'The event stays linked to ' + find.ops_id + ' in Partnerships Ops, and changes on either side reach the other. ' : find ? 'Publishing takes over the entry in the ' + CALNAME[find.gcal_calendar] + ' calendar, so it is not listed twice. ' : '')
       + 'New events start as Open. Teams must be assigned by the Monday of the week before the event.'),
     err, h('div', { class: 'acts' }, save, h('button', { type: 'button', onclick: () => $('#dlg').close() }, 'Cancel')));
   showDlg(e ? 'Edit event' : find ? 'Review and publish' : 'Add event', [form], { k: 'event', event: e?.event_id, find: find?.find_id, id: newId });
@@ -905,13 +912,13 @@ function dupOf(f) { // same start date and a similar name (FR-61)
 function findCard(f) {
   const dup = f.status === 'new' ? dupOf(f) : null;
   return h('div', { class: 'card find' },
-    h('div', { class: 'hd' }, h('b', {}, f.title), h('span', { class: 'chip s-assigned' }, CALNAME[f.gcal_calendar] + ' calendar')),
+    h('div', { class: 'hd' }, h('b', {}, f.title), h('span', { class: 'chip s-assigned' }, f.source === 'ops' ? 'Partnerships Ops' : CALNAME[f.gcal_calendar] + ' calendar')),
     h('div', { class: 'small' }, [fdr(f.start_date, f.end_date), f.time_text, [f.venue, f.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')),
-    h('div', { class: 'small mut' }, 'Suggested: ' + (f.region || 'no region (pick one)') + ' · ' + f.event_type + ' · found ' + when(f.found_at)),
+    h('div', { class: 'small mut' }, 'Suggested: ' + (f.region || 'no region (pick one)') + ' · ' + f.event_type + (f.ops_id ? ' · ' + f.ops_id : '') + ' · found ' + when(f.found_at)),
     safeUrl(f.url) ? h('a', { href: safeUrl(f.url), target: '_blank', rel: 'noopener', class: 'small' }, 'Event page') : null,
     f.notes ? h('details', {}, h('summary', { class: 'small' }, 'Description from the calendar'), h('p', { class: 'small', style: 'white-space:pre-wrap;margin:6px 0 0' }, f.notes)) : null,
     dup ? h('p', { class: 'small', style: 'margin:0;color:var(--pend)' }, 'Possible duplicate of ', h('a', { href: '#e-' + dup.event_id }, dup.title),
-      '. If it is the same event, dismiss this find and delete the extra entry in Google Calendar.') : null,
+      f.source === 'ops' ? '. If it is the same event, dismiss this find.' : '. If it is the same event, dismiss this find and delete the extra entry in Google Calendar.') : null,
     h('div', { class: 'acts' }, f.status === 'new'
       ? [h('button', { type: 'button', class: 'pri', onclick: () => eventForm({ find: f }) }, 'Review and publish'), h('button', { type: 'button', onclick: (ev) => findAction('dismiss_find', f, ev.currentTarget) }, 'Dismiss')]
       : h('button', { type: 'button', onclick: (ev) => findAction('restore_find', f, ev.currentTarget) }, 'Restore')));
@@ -920,13 +927,13 @@ async function findAction(fn, f, btn) {
   btn.disabled = true;
   const { error } = await sb.rpc(fn, { p_find_id: f.find_id });
   if (error) { btn.disabled = false; return toast(errText(error), 1); }
-  toast(fn === 'dismiss_find' ? 'Dismissed. It will not be listed again; the entry stays in Google Calendar.' : 'Restored to New finds.');
+  toast(fn === 'dismiss_find' ? 'Dismissed. It will not be listed again; the entry stays in ' + (f.source === 'ops' ? 'Partnerships Ops.' : 'Google Calendar.') : 'Restored to New finds.');
   await refresh().catch((x) => toast(errText(x), 1));
 }
 function viewFinds() {
   const list = newFinds(), gone = (S.finds || []).filter((f) => f.status === 'dismissed' && findEnd(f) >= manilaToday());
   return [h('div', { class: 'ph' }, h('div', {}, h('h1', {}, 'New finds'),
-      h('p', {}, 'Events in the shared Google Calendars that are not in the app yet, such as those added by hand or by the events scout. Publish them so teams can request them, or dismiss them.'))),
+      h('p', {}, 'Events in the shared Google Calendars or in Partnerships Ops that are not in the app yet. Publish them so teams can request them, or dismiss them.'))),
     list.length ? h('div', { class: 'stack2' }, list.map(findCard))
       : h('div', { class: 'empty' }, (S.finds || []).length ? 'No new finds. The calendars are checked every 5 minutes.' : 'No finds yet. Once the calendar sync runs, entries added to the shared calendars outside the app show here.'),
     gone.length ? h('details', { class: 'mo', style: 'margin-top:20px' }, h('summary', { class: 'mh' }, h('b', {}, 'Dismissed'), h('span', {}, String(gone.length))), h('div', { class: 'stack2' }, gone.map(findCard))) : null];
@@ -1012,7 +1019,7 @@ function viewApprovals() {
   const late = lateEvents(today);
   const reqById = Object.fromEntries(S.reqs.map((r) => [r.request_id, r]));
   const recent = [...S.decList].reverse().slice(0, 12).filter((d) => reqById[d.request_id]);
-  return [h('div', { class: 'bar' }, h('h2', {}, waitingText(pend.length, late.length) || 'Nothing waiting')),
+  return [h('div', { class: 'bar' }, h('h2', {}, waitingText(pend.length, late.length, opsWaiting().length) || 'Nothing waiting')), opsSection(),
     drops.length ? h('section', {}, h('h3', {}, 'Teams asking to drop'), h('ol', { class: 'q' }, drops.map((r) => h('li', { class: 'top' },
       h('div', { class: 'hd' }, teamName(r.team_id) + ': ' + reqTitle(r)), h('div', { class: 'small mut' }, 'Asked ' + when(r.drop_asked_at)),
       h('div', { class: 'acts' }, h('a', { href: '#e-' + r.event_id }, 'Open event'), h('button', { type: 'button', class: 'warn', onclick: () => dropTeam(evOfReq(r)) }, 'Drop ' + teamName(r.team_id))))))) : null,
@@ -1030,6 +1037,86 @@ function viewApprovals() {
         h('td', { 'data-l': 'Team' }, teamName(r.team_id)), h('td', { 'data-l': 'Event' }, reqTitle(r)), h('td', { 'data-l': 'Decision' }, rqLabel(r, d.outcome) + (r.is_direct && d.outcome === 'approved' && S.people[d.decided_by] ? ' (' + S.people[d.decided_by] + ')' : '')),
         h('td', { 'data-l': 'Approved' }, asksText(ok).join(', ') || '–', spendText(ok) ? h('div', { class: 'small mut' }, 'Needs spend approval') : null),
         h('td', { 'data-l': 'When' }, when(d.decided_at))); }))))) : null];
+}
+// ------------------------------------------------------------------ Partnerships Ops sync (CR-12, UC 22, FR-80 to FR-86)
+// The team in the words that go to Ops, as ops_team() in the database.
+const opsTeamOf = (e) => (e.status === 'cancelled' ? 'Skipped: cancelled' : e.assigned_team_id ? teamName(e.assigned_team_id) : e.partnerships_only || e.partnerships_attending ? 'Partnerships' : '');
+const opsWants = (c) => (c.kind === 'status' || /^Skipped/.test(c.ops_value || '') ? '' : c.ops_value || '');
+const REGIONS = () => ['Metro Manila', ...AREAS, 'Online'], VISAYAS = ['Western Visayas (Iloilo, Bacolod)', 'Cebu', 'Other Visayas'];
+function opsSection() {
+  const l = opsWaiting(), run = S.opsRun, d = run?.details || {}, old = run && Date.now() - new Date(run.created_at) > 72 * 36e5;
+  if (!l.length && !run) return null; // not set up yet
+  const bad = run && (run.outcome === 'failed' || old), at = run ? when(run.created_at) : '';
+  return h('section', { style: 'margin:16px 0' }, h('h3', {}, 'Changes from Partnerships Ops'),
+    run ? h('p', { class: 'small ' + (bad ? 'warnbox' : 'mut'), style: 'margin:0 0 8px' }, bad
+      ? (old ? 'The sync with Partnerships Ops has not run since ' + at + '. Check that its Claude task is on.' : 'The last sync had a problem (' + at + '): ' + (d.note || 'no details') + ' It tries again at the next run.')
+      : d.outcome === 'waited' ? 'The last run waited, because the Full Sync was working (' + at + '). It tries again at the next run.' : 'Last synced ' + at + '. It runs three times on workdays.') : null,
+    l.length ? h('ol', { class: 'q' }, l.map(opsItem)) : h('p', { class: 'small mut', style: 'margin:0' }, 'Nothing needs you.'));
+}
+function opsItem(c) {
+  const e = S.events.find((x) => x.event_id === c.event_id), dates = (v) => { const [a, b] = String(v || '').split('|'); return /^\d{4}-\d\d-\d\d$/.test(a) ? fdr(a, b === a ? null : b) : (v || '').replace('|', ' to ') || 'no date'; };
+  const invited = (S.invites || []).filter((i) => i.event_id === c.event_id && ['queued', 'sent'].includes(i.status)).length, mail = invited ? invited + (invited === 1 ? ' person is' : ' people are') + ' invited. Google will email them about the change.' : '';
+  const says = (k, ours, ops) => h('div', { style: 'margin:4px 0' }, h('b', {}, k + ': '), 'ours is ' + ours + ', Partnerships Ops says ', h('b', {}, ops));
+  let body, note = '', yes = 'Accept', no = 'Keep ours', pick = null, act = () => decideOps(c, 'accept', pick?.value);
+  if (c.kind === 'same_event') { body = h('div', { style: 'margin:4px 0' }, 'Is this the same event as ', h('b', {}, String(c.ops_value).replace(/\d{4}-\d\d-\d\d/g, fd)), ' in Partnerships Ops?'); yes = 'Yes, link them'; no = 'No, they are different'; note = 'Once linked, changes on either side reach the other. Our details win where they differ.'; }
+  else if (c.kind === 'missing') { body = h('div', { style: 'margin:4px 0' }, 'This event is no longer in Partnerships Ops as ' + c.ops_id + '.'); yes = 'Leave it out'; no = 'Add it again'; note = 'Nothing changes in the web app.'; }
+  else if (c.kind === 'name') { body = says('Name', c.web_value, c.ops_value); note = mail; }
+  else if (c.kind === 'dates') { body = says('Dates', dates(c.web_value), dates(c.ops_value)); note = mail || 'Check the date first: it is in the past or not complete.'; }
+  else if (c.kind === 'region') {
+    body = says('Region', c.web_value, c.ops_value || 'nothing'); note = mail;
+    if (!REGIONS().includes(c.ops_value)) pick = h('select', { 'aria-label': 'Region', style: 'max-width:280px' }, h('option', { value: '' }, 'Pick the region'), (c.ops_value === 'Visayas' ? VISAYAS : REGIONS()).map((r) => h('option', { value: r }, r)));
+  } else {
+    const want = opsWants(c), other = c.ops_value === '(other text)';
+    body = c.kind === 'status' ? h('div', { style: 'margin:4px 0' }, h('b', {}, 'Status: '), (c.web_value || 'a team') + ' has this event, but Partnerships Ops says ', h('b', {}, c.ops_value || 'nothing'))
+      : says('Team', c.web_value === 'Skipped: cancelled' ? 'cancelled' : c.web_value || 'no team', other ? 'something that is not a team name' : c.ops_value || 'no team');
+    act = () => acceptOpsTeam(c);
+    if (other) { yes = null; note = 'Open Partnerships Ops to read it, and put a team name there. Keep ours replaces it.'; }
+    else if (e.status === 'cancelled') { yes = null; note = 'This event is cancelled here. Reopen it first if it goes ahead.'; }
+    else note = e.assigned_team_id && teamName(e.assigned_team_id) !== want ? 'Accept first drops ' + teamName(e.assigned_team_id) + (want && want !== 'Partnerships' ? ', then opens the form to assign ' + want : '') + '. The teams get their usual emails.'
+      : want && want !== 'Partnerships' ? 'Accept opens the form to assign ' + want + ', so the team gets its usual email.' : '';
+  }
+  const go = (f) => (x) => once('ops' + c.change_id, async () => { const b = x.currentTarget; b.disabled = true; try { await f(); } finally { b.disabled = false; } });
+  return h('li', { class: 'top' }, h('div', { class: 'hd' }, h('a', { href: '#e-' + e.event_id }, e.title), h('span', { class: 'small mut' }, fdr(e.start_date, e.end_date) + ' · ' + c.ops_id)), body,
+    note ? h('div', { class: 'small mut' }, note) : null,
+    h('div', { class: 'acts' }, pick, yes ? h('button', { type: 'button', class: 'pri', onclick: go(act) }, yes) : null, h('button', { type: 'button', onclick: go(() => decideOps(c, 'keep')) }, no)));
+}
+async function decideOps(c, action, value = null) {
+  if (action === 'accept' && c.kind === 'region' && value === '') return toast('Pick the region first.', 1);
+  const { error } = await sb.rpc('decide_ops_change', { p_change_id: c.change_id, p_action: action, p_value: value || null });
+  if (error) toast(errText(error), 1);
+  else toast(c.kind === 'same_event' ? (action === 'accept' ? 'Linked. The details are compared at the next sync.' : 'Noted. They stay two events.') : c.kind === 'missing' ? (action === 'accept' ? 'Left out of Partnerships Ops.' : 'It is added again at the next run.')
+    : action === 'accept' ? 'Saved.' : 'Kept. Ours goes back to Partnerships Ops at the next run.');
+  await refresh().catch((x) => toast(errText(x), 1));
+}
+// A team or status change is made with the usual actions, so the usual checks and emails apply (FR-84).
+async function acceptOpsTeam(c) {
+  const now = () => S.events.find((x) => x.event_id === c.event_id), want = opsWants(c); let e = now();
+  if (e.partnerships_only && want !== 'Partnerships') { S.sel = null; location.hash = '#e-' + e.event_id; return toast('This event is set to Partnerships only. Open it to teams here first.', 1); }
+  if (e.assigned_team_id && teamName(e.assigned_team_id) !== want) { await dropTeamNow(e); e = now(); if (e?.assigned_team_id) return; }
+  const t = teamList().find((x) => x.name === want);
+  if (t && !e.assigned_team_id) return assignForm(e, crypto.randomUUID(), t.team_id);
+  if (want === 'Partnerships' !== !!e.partnerships_attending) {
+    const { error } = await sb.from('events').update({ partnerships_attending: want === 'Partnerships' }).eq('event_id', e.event_id);
+    if (error) return toast(errText(error), 1);
+    await refresh().catch((x) => toast(errText(x), 1));
+  }
+  await settleOps(c.event_id);
+}
+// After a team is assigned or dropped: a waiting change that says the same is accepted by it.
+async function settleOps(id) {
+  const e = S.events.find((x) => x.event_id === id), l = e ? (S.opsChanges || []).filter((c) => c.event_id === id && (c.kind === 'team' || c.kind === 'status') && opsTeamOf(e) === opsWants(c)) : [];
+  if (!l.length) return;
+  for (const c of l) await sb.rpc('decide_ops_change', { p_change_id: c.change_id, p_action: 'accept', p_value: null }); // the sync also does this within 5 minutes
+  await refresh().catch((x) => toast(errText(x), 1));
+}
+// On the event, for admins: which event it is in Partnerships Ops.
+function opsBox(e) {
+  const l = S.opsLinks?.[e.event_id], n = opsWaiting().filter((c) => c.event_id === e.event_id).length;
+  if (!S.opsLinks || e.is_test || (!l && !S.opsRun)) return null;
+  const over = (e.end_date || e.start_date) < manilaToday();
+  const text = l?.ops_id ? 'In Partnerships Ops as ' + l.ops_id + '.' + (l.synced_at ? ' Last change synced ' + when(l.synced_at) + '.' : '') : l?.web_values?.left_out ? 'Left out of Partnerships Ops.'
+    : over ? '' : n ? 'It may already be in Partnerships Ops.' : e.status !== 'cancelled' && opsTeamOf(e) ? 'Goes to Partnerships Ops at the next run.' : 'Goes to Partnerships Ops once a team has it or Partnerships attends.';
+  return text ? h('div', { class: 'gcal' }, h('span', { class: 'chip ' + (n ? 's-pending' : 's-assigned') }, 'Partnerships Ops'), h('span', { class: 'small' }, ' ' + text), n ? h('a', { href: '#approvals', class: 'small' }, ' See Approvals') : null) : null;
 }
 // Decide on a request (UC 08): approve all or part of it, send it back, or decline.
 function decideForm(r) {
@@ -1082,7 +1169,7 @@ function decideForm(r) {
 }
 // Assign a team in one step, without a request or a queue (UC 21, FR-74 to FR-78, CR-09).
 const canAssign = (e) => !e.partnerships_only && !e.assigned_team_id && e.status !== 'cancelled' && (e.end_date || e.start_date) >= manilaToday();
-function assignForm(e, id = crypto.randomUUID()) {
+function assignForm(e, id = crypto.randomUUID(), pre = null) {
   const inp = (at) => h('input', at), q = queueOf(e.event_id);
   const team = h('select', { required: true }, h('option', { value: '' }, 'Pick a team'),
     teamList().map((t) => h('option', { value: t.team_id }, t.name + (q.some((r) => r.team_id === t.team_id) ? ' (in the queue)' : ''))));
@@ -1150,12 +1237,13 @@ function assignForm(e, id = crypto.randomUUID()) {
     if (error) return fail(error.code === 'PGRST202' ? 'Assigning a team needs database update 16, which has not been run yet.' : errText(error));
     $('#dlg').close();
     toast(teamName(t) + ' has the event now. It is in Event ops.' + (data.declined ? ' ' + data.declined + ' waiting team' + (data.declined === 1 ? ' was' : 's were') + ' declined.' : ''));
-    await refresh().catch((x) => toast(errText(x), 1));
+    await refresh().catch((x) => toast(errText(x), 1)); await settleOps(e.event_id);
   } },
     h('p', { class: 'mut', style: 'margin:0' }, e.title + ' · ' + fdr(e.start_date, e.end_date)),
     field('Team', team), hint,
     h('fieldset', {}, asksL, h('div', { class: 'chk' }, ASKS.map(([k]) => lab[k])), sponsorBox), fee.el, spend, whoBox, field('Note to the team', note), waitBox, err,
     h('div', { class: 'acts' }, go, h('button', { type: 'button', onclick: () => $('#dlg').close() }, 'Cancel')));
+  if (pre) team.value = pre;
   pick();
   showDlg('Assign a team', [form], { k: 'assign', event: e.event_id, id }); dlgRedraw = null;
 }
@@ -1169,6 +1257,7 @@ async function dropTeamNow(e) {
   try { await refresh(); } catch (x) { return toast(errText(x), 1); }
   const now = queueOf(e.event_id)[0]; // read after saving: the queue may have changed in the meantime
   toast(t + ' dropped. ' + (now ? now.team_name + ' is next in line.' : 'The event is open again.'));
+  await settleOps(e.event_id);
 }
 // Partnerships only and Partnerships attending (UC 09, FR-35, FR-36).
 function pshipBox(e, q) {
@@ -1445,7 +1534,7 @@ async function loadAudit() {
   if (error) toast(errText(error), 1);
   if (S.view === 'teams') render();
 }
-const ENTITY = { event: 'Event', request: 'Request', decision: 'Decision', profile: 'Person', team: 'Team', event_ops: 'Event ops', calendar_sync: 'Calendar sync', pre_assignment: 'Pre-assignment', event_find: 'New find', team_contact: 'Account manager', event_invite: 'Invite', backup: 'Backup', email_notification: 'Email' };
+const ENTITY = { event: 'Event', request: 'Request', decision: 'Decision', profile: 'Person', team: 'Team', event_ops: 'Event ops', calendar_sync: 'Calendar sync', pre_assignment: 'Pre-assignment', event_find: 'New find', team_contact: 'Account manager', event_invite: 'Invite', backup: 'Backup', email_notification: 'Email', ops_sync: 'Partnerships Ops sync' };
 const MAILKIND = { new_request: 'New request', new_proposal: 'New proposal', resubmitted: 'Resubmitted request', drop_asked: 'Drop request', withdrawn: 'Withdrawn request',
   approved: 'Approved', approved_changes: 'Approved with changes', declined: 'Declined', sent_back: 'Sent back for changes', team_dropped: 'Team dropped', event_cancelled: 'Event cancelled', assigned: 'Assigned by Partnerships', monday_list: 'Monday email' };
 const VERB = { insert: 'added', update: 'changed', delete: 'deleted' };
@@ -1470,8 +1559,9 @@ function auditWhat(a) {
   if (ent === 'event_find') {
     const f = (S.finds || []).find((x) => x.find_id === a.entity_id), t = d.title?.new || d.title || f?.title || '';
     const st = d.status?.new;
-    const what = op === 'insert' ? 'Found in the ' + (CALNAME[d.gcal_calendar] || 'shared') + ' calendar' : op === 'delete' ? 'Find removed (deleted in Google Calendar)'
-      : st === 'published' ? 'Find published' : st === 'dismissed' ? 'Find dismissed' : st === 'new' ? 'Find restored' : 'Find updated from the calendar';
+    const fromOps = d.source === 'ops' || f?.source === 'ops' || d.via;
+    const what = op === 'insert' ? (fromOps ? 'Found in Partnerships Ops' : 'Found in the ' + (CALNAME[d.gcal_calendar] || 'shared') + ' calendar') : op === 'delete' ? (fromOps ? 'Find removed (no longer Go in Partnerships Ops)' : 'Find removed (deleted in Google Calendar)')
+      : st === 'published' ? 'Find published' : st === 'dismissed' ? 'Find dismissed' : st === 'new' ? 'Find restored' : 'Find updated from ' + (fromOps ? 'Partnerships Ops' : 'the calendar');
     return what + (t ? ': ' + t : '');
   }
   if (ent === 'calendar_sync') {
@@ -1481,8 +1571,14 @@ function auditWhat(a) {
     return (a.outcome === 'failed' ? 'Calendar sync failed' : op === 'create' ? 'Added to ' + cal : op === 'remove' ? 'Removed from ' + cal : 'Updated in ' + cal) + (name ? ': ' + name : '');
   }
   if (ent === 'email_notification') return 'Email failed: ' + (MAILKIND[d.kind] || 'notification') + (d.email ? ' to ' + d.email : '') + (name || d.title ? ' · ' + (name || d.title) : '');
+  if (ent === 'ops_sync') {
+    const n = name || d.title || '', id = d.ops_id ? d.ops_id + ' in Partnerships Ops' : 'Partnerships Ops', K = { same_event: 'same event', missing: 'missing event' }[d.kind] || d.kind;
+    if (op === 'run') return a.outcome === 'failed' ? 'Partnerships Ops sync had a problem' : d.outcome === 'waited' ? 'Partnerships Ops sync waited' : 'Partnerships Ops synced';
+    return (op === 'accept' ? 'Accepted from Partnerships Ops (' + K + ')' : op === 'keep' ? 'Kept ours over Partnerships Ops (' + K + ')' : op === 'change' ? 'Could not save a change from Partnerships Ops'
+      : a.outcome === 'failed' ? 'Could not update ' + id : op === 'add' ? 'Added to Partnerships Ops as ' + (d.ops_id || '') : op === 'kept' ? 'Replaced a value of ' + id : 'Updated ' + id) + (n ? ': ' + n : '');
+  }
   if (ent === 'backup') return a.outcome === 'failed' ? 'Weekly backup failed' : 'Weekly backup saved to Google Drive';
-  return (ENTITY[ent] || ent) + ' ' + (VERB[op] || op) + (name ? ': ' + name : '');
+  return (ENTITY[ent] || ent) + ' ' + (VERB[op] || op) + (d.via ? ' from ' + d.via : '') + (name ? ': ' + name : '');
 }
 function auditDetails(a) {
   const d = { ...(a.details || {}) }, prev = d.preview; delete d.preview;
@@ -1500,6 +1596,8 @@ function auditDetails(a) {
   if (a.action.endsWith('.update')) txt = Object.entries(d).filter(([, v]) => v && typeof v === 'object' && 'new' in v)
     .map(([k, v]) => label(k) + ': ' + show(v.old, k) + ' → ' + show(v.new, k)).join('; ');
   else if (a.entity_type === 'calendar_sync' || a.entity_type === 'email_notification') txt = d.error || '';
+  else if (a.entity_type === 'ops_sync') txt = a.action === 'ops_sync.run' ? [d.applied ? d.applied + ' applied' : '', d.skipped ? d.skipped + ' skipped' : '', d.errors ? d.errors + ' failed' : '', d.note].filter(Boolean).join(' · ')
+    : [d.what, d.ours !== undefined || d.ops !== undefined ? 'ours: ' + (d.ours || '–') + '; Partnerships Ops: ' + (d.ops || '–') : '', d.error].filter(Boolean).join('; ').replace(/(\d{4}-\d\d-\d\d)\|(\d{4}-\d\d-\d\d)/g, '$1 to $2');
   else if (a.entity_type === 'backup') txt = d.error || [d.file, d.events != null ? d.events + ' events' : '', d.requests != null ? d.requests + ' requests' : ''].filter(Boolean).join(' · ');
   else if (a.entity_type === 'event_find') txt = [fdr(d.start_date, d.end_date), d.venue].filter(Boolean).join(' · ');
   else txt = ['status', 'outcome', 'role', 'team_id', 'kind', 'title', 'name'].filter((k) => d[k] !== undefined && d[k] !== null).map((k) => label(k) + ': ' + show(d[k], k)).join('; ');
@@ -1523,7 +1621,7 @@ function auditSection() {
         h('thead', {}, h('tr', {}, ['When', 'Who', 'What', 'Details'].map((x) => h('th', {}, x)))),
         h('tbody', {}, list.slice(0, S.auditMore ? 100 : 25).map((a) => h('tr', {},
           h('td', { 'data-l': 'When' }, when(a.created_at)), h('td', { 'data-l': 'Who' }, a.actor_id ? S.people[a.actor_id] || 'Someone' : 'System'),
-          h('td', { 'data-l': 'What' }, auditWhat(a) + (a.outcome === 'failed' && !['calendar_sync', 'backup', 'email_notification'].includes(a.entity_type) ? ' (failed)' : '')), h('td', { 'data-l': 'Details', class: 'small' }, auditDetails(a))))))),
+          h('td', { 'data-l': 'What' }, auditWhat(a) + (a.outcome === 'failed' && !['calendar_sync', 'backup', 'email_notification', 'ops_sync'].includes(a.entity_type) ? ' (failed)' : '')), h('td', { 'data-l': 'Details', class: 'small' }, auditDetails(a))))))),
     list && list.length > 25 && !S.auditMore ? h('div', { class: 'acts' }, h('button', { type: 'button', onclick: () => { S.auditMore = true; render(); } }, 'Show more (' + list.length + ')')) : null,
     list && list.length === 100 && S.auditMore ? h('p', { class: 'small mut' }, 'Showing the latest 100 changes. Filter by person or event to see older ones.') : null);
 }
@@ -1695,7 +1793,7 @@ function tourSteps() {
     { view: 'my', sel: '#main', title: 'My team', body: 'Event packs for your team’s events: what was approved, the brief, the QR intake form and photo upload. Below them, your account managers, who can get calendar invites, and your team’s requests.' });
   if (isAdmin()) s.push(
     { view: 'calendar', sel: '.ph button.pri', title: 'Add an event', body: 'Add events here. Open any event to edit it, mark it cancelled or reopen it. Published events go to the shared Google Calendars within 5 minutes.' },
-    { view: 'finds', sel: '#main', title: 'New finds', body: 'Events found in the shared Google Calendars that are not in the app yet. Review and publish them, or dismiss them.' },
+    { view: 'finds', sel: '#main', title: 'New finds', body: 'Events found in the shared Google Calendars or in Partnerships Ops that are not in the app yet. Review and publish them, or dismiss them.' },
     { view: 'approvals', sel: '#main', title: 'Approvals', body: 'Waiting requests by event date. Approve all or part of a request, send it back with a note, or decline. Teams asking to drop and late events show here too, and you can assign a team to a late event straight away. The number in the menu counts waiting requests and late events.' },
     { view: 'ops', sel: '#main', title: 'Event ops', body: 'A checklist for each approved event, plus the QR intake link and the brief that the team sees in its pack.' },
     { view: 'teams', sel: '#main', title: 'Teams and people', body: 'Change roles and teams, pre-assign team leads and admins by email, keep each team’s account managers, and read the change history.' },
