@@ -112,6 +112,8 @@ async function loadAll() {
   S.events = events.data;
   S.creqs = creqs.data || [];
   S.reqs = reqs.data || [];
+  // The fee to join stays hidden until migration 18 is run (CR-11). With no requests to look at, ask once.
+  S.feeOn = S.reqs.length ? 'join_fee' in S.reqs[0] : S.feeOn || (!viewer && !(await sb.from('requests').select('join_fee').limit(1)).error);
   S.decs = {};
   for (const d of decs.data || []) S.decs[d.request_id] = d; // ordered by time, so the latest wins
   S.loaded = true;
@@ -452,7 +454,7 @@ function viewMy() {
     mine.length ? h('ol', { class: 'q' }, mine.map((r) => {
       const ev = evOf(r), title = r.kind === 'join' ? ev?.title : r.proposed_title, dates = r.kind === 'join' ? ev && fdr(ev.start_date, ev.end_date) : fdr(r.proposed_start, r.proposed_end);
       return h('li', {}, h('div', { class: 'hd' }, h('span', {}, (r.kind === 'propose' ? 'Proposal: ' : '') + (title || 'Event')), h('span', { class: 'chip ' + (RQCHIP[r.status] || 's-assigned') }, rqLabel(r))),
-        dates ? h('div', { class: 'small mut' }, dates) : null, r.is_direct ? h('div', { class: 'small mut' }, 'Assigned ' + when(r.created_at)) : null, asksChips(reqAsks(r), decAsks(r)), decNote(r),
+        dates ? h('div', { class: 'small mut' }, dates) : null, r.is_direct ? h('div', { class: 'small mut' }, 'Assigned ' + when(r.created_at)) : null, asksChips(reqAsks(r), decAsks(r)), spendNote(decAsks(r)), decNote(r),
         r.drop_asked && ['approved', 'partial'].includes(r.status) ? h('div', { class: 'small mut' }, 'Drop requested. Partnerships will confirm.') : null,
         h('div', { class: 'acts' }, r.event_id ? h('a', { href: '#e-' + r.event_id }, 'Open event') : null,
           r.status === 'revise' ? h('button', { type: 'button', class: 'pri', onclick: () => requestForm(r.kind === 'join' ? { kind: 'join', event: ev, edit: r } : { kind: 'propose', edit: r }) }, 'Edit and resubmit') : null,
@@ -469,7 +471,7 @@ function packCard(e) {
   return h('div', { class: 'card' },
     h('h3', {}, h('a', { href: '#e-' + e.event_id }, e.title)),
     h('div', { class: 'meta' }, [fdr(e.start_date, e.end_date), e.time_text, [e.venue, e.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')),
-    ar ? h('div', {}, h('b', {}, 'Approved: '), asksText(decAsks(ar) || {}).join(', ') || '–') : null, ar ? decNote(ar) : null,
+    ar ? h('div', {}, h('b', {}, 'Approved: '), asksText(decAsks(ar) || {}).join(', ') || '–') : null, ar ? spendNote(decAsks(ar)) : null, ar ? decNote(ar) : null,
     o.brief ? h('p', { style: 'white-space:pre-wrap;margin:8px 0' }, h('b', {}, 'Brief: '), o.brief) : h('p', { class: 'mut small' }, 'Partnerships will add the brief here.'),
     qr ? h('div', { class: 'qrbox' }, qrImg(qr), h('div', {}, h('b', {}, 'QR intake form'), h('br'), h('a', { href: qr, target: '_blank', rel: 'noopener' }, 'Open form'), ' ',
       h('button', { type: 'button', onclick: () => navigator.clipboard?.writeText(qr).then(() => toast('Link copied.'), () => toast('Copy failed. Open the form and copy the link from there.', 1)) }, 'Copy link')))
@@ -694,7 +696,7 @@ function eventBody(e) {
     const own = isTL() && e.assigned_team_id === myTeam(), ar = S.reqs.find((r) => r.request_id === e.assigned_request_id);
     if (own || isAdmin()) out.push(h('div', { class: 'card' }, h('b', {}, own ? 'Your team has this event.' : 'Assigned to ' + teamName(e.assigned_team_id)),
       ar?.is_direct ? h('div', { class: 'small mut' }, 'Assigned by Partnerships' + (S.people[ar.submitted_by] ? ' (' + S.people[ar.submitted_by] + ')' : '') + ' · ' + when(ar.created_at)) : null,
-      ar ? asksChips(reqAsks(ar), decAsks(ar)) : null, ar && (own || isAdmin()) ? decNote(ar) : null,
+      ar ? asksChips(reqAsks(ar), decAsks(ar)) : null, ar ? spendNote(decAsks(ar)) : null, ar && (own || isAdmin()) ? decNote(ar) : null,
       isAdmin() ? h('div', { class: 'acts' }, ar?.drop_asked ? h('span', { class: 'chip s-pending' }, teamName(e.assigned_team_id) + ' asked to be dropped') : null,
         h('button', { type: 'button', class: 'warn', onclick: () => dropTeam(e) }, 'Drop ' + teamName(e.assigned_team_id))) : null,
       own && ar ? h('div', { class: 'acts' }, h('a', { href: '#my' }, 'Open your team page'),
@@ -987,7 +989,7 @@ function proposalBody(r) {
 const when = (ts) => new Date(ts).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const evOfReq = (r) => (r.event_id ? S.events.find((e) => e.event_id === r.event_id) : null);
 const reqTitle = (r) => (r.kind === 'join' ? evOfReq(r)?.title || 'Event' : r.proposed_title || 'Proposal');
-const asksText = (a) => ASKS.filter(([k]) => a?.[k]).map(([k, l]) => (k === 'sponsorship' ? 'Sponsorship ' + peso(a.sponsorship_amount) : l));
+const asksText = (a) => ASKS.filter(([k]) => a?.[k]).map(([k, l]) => (k === 'sponsorship' ? 'Sponsorship ' + peso(a.sponsorship_amount) : l)).concat(a?.fee ? [feeText(a)] : []);
 // One request with everything an admin needs to decide (FR-30).
 function reqCard(r, top, ev) {
   const showEv = !ev && r.kind === 'join';
@@ -1024,9 +1026,9 @@ function viewApprovals() {
     })) : h('div', { class: 'empty' }, 'New requests and proposals show up here.'),
     recent.length ? h('section', { style: 'margin-top:24px' }, h('h3', {}, 'Recent decisions'), h('div', { class: 'scroll' }, h('table', { class: 'stack' },
       h('thead', {}, h('tr', {}, ['Team', 'Event', 'Decision', 'Approved', 'When'].map((t) => h('th', {}, t)))),
-      h('tbody', {}, recent.map((d) => { const r = reqById[d.request_id]; return h('tr', {},
+      h('tbody', {}, recent.map((d) => { const r = reqById[d.request_id], ok = { attend: d.ok_attend, booth: d.ok_booth, speaking: d.ok_speaking, collaterals: d.ok_collaterals, sponsorship: d.ok_sponsorship, sponsorship_amount: d.ok_sponsorship_amount, fee: d.ok_join_fee, fee_amount: r.join_fee_amount }; return h('tr', {},
         h('td', { 'data-l': 'Team' }, teamName(r.team_id)), h('td', { 'data-l': 'Event' }, reqTitle(r)), h('td', { 'data-l': 'Decision' }, rqLabel(r, d.outcome) + (r.is_direct && d.outcome === 'approved' && S.people[d.decided_by] ? ' (' + S.people[d.decided_by] + ')' : '')),
-        h('td', { 'data-l': 'Approved' }, asksText({ attend: d.ok_attend, booth: d.ok_booth, speaking: d.ok_speaking, collaterals: d.ok_collaterals, sponsorship: d.ok_sponsorship, sponsorship_amount: d.ok_sponsorship_amount }).join(', ') || '–'),
+        h('td', { 'data-l': 'Approved' }, asksText(ok).join(', ') || '–', spendText(ok) ? h('div', { class: 'small mut' }, 'Needs spend approval') : null),
         h('td', { 'data-l': 'When' }, when(d.decided_at))); }))))) : null];
 }
 // Decide on a request (UC 08): approve all or part of it, send it back, or decline.
@@ -1036,13 +1038,17 @@ function decideForm(r) {
   const amt = h('input', { type: 'number', min: '1', max: String(Number(r.sponsorship_amount)), step: '500', value: a.sponsorship ? Number(r.sponsorship_amount) : '', inputmode: 'numeric' });
   // While another team has the event, this request can only be sent back or declined.
   const holder = r.kind === 'join' && evOfReq(r)?.assigned_team_id;
-  const mode = h('select', {}, holder ? null : h('option', { value: 'approve' }, 'Approve (with the items ticked above)'), h('option', { value: 'revise' }, 'Send back for changes'), h('option', { value: 'decline', selected: holder ? true : null }, 'Decline'));
+  const mode = h('select', {}, holder ? null : h('option', { value: 'approve' }, 'Approve (with the items ticked below)'), h('option', { value: 'revise' }, 'Send back for changes'), h('option', { value: 'decline', selected: holder ? true : null }, 'Decline'));
   const note = h('textarea', { rows: '3', placeholder: 'Shown to the team. For example: attend only, no sponsorship this time.' });
   const asksBox = h('fieldset', {}, h('legend', {}, 'Approve these'), h('div', { class: 'chk' }, asked.map(([k, l]) => h('label', {}, ok[k], k === 'sponsorship' ? 'Sponsorship (asked ' + peso(r.sponsorship_amount) + ')' : l))),
     a.sponsorship ? field('Approved sponsorship amount', amt) : null);
+  const spend = h('p', { class: 'small warnbox', style: 'margin:0', role: 'status' }), fee = feeBox(a, () => showSpend());
+  const showSpend = () => { spend.textContent = spendText({ ...Object.fromEntries(asked.map(([k]) => [k, ok[k].checked])), fee: fee.on() }); spend.hidden = mode.value !== 'approve' || !spend.textContent; if (fee.el) fee.el.hidden = mode.value !== 'approve'; };
+  for (const x of [mode, ...Object.values(ok)]) x.addEventListener('change', showSpend);
   mode.addEventListener('change', () => { asksBox.hidden = mode.value !== 'approve'; go.textContent = { approve: 'Approve', revise: 'Send back', decline: 'Decline' }[mode.value]; });
   const err = h('p', { class: 'err', hidden: true, role: 'alert' }), go = h('button', { type: 'submit', class: 'pri' }, holder ? 'Decline' : 'Approve');
   if (holder) asksBox.hidden = true;
+  showSpend();
   const fail = (m) => { err.textContent = m; err.hidden = false; go.disabled = false; };
   const form = h('form', { class: 'dlg', style: 'padding:0', novalidate: true, onsubmit: async (x) => {
     x.preventDefault(); err.hidden = true;
@@ -1055,6 +1061,8 @@ function decideForm(r) {
         if (!(v > 0) || v > Number(r.sponsorship_amount)) return fail('The approved amount must be more than 0 and no more than ' + peso(r.sponsorship_amount) + '.');
         asks.ok_sponsorship_amount = v;
       }
+      const f = fee.read(); if (f.bad) return fail(f.bad);
+      if ('fee' in f) Object.assign(asks, { ok_join_fee: f.fee, ok_join_fee_amount: f.amount });
     } else if (!note.value.trim() && mode.value === 'revise') return fail('Add a note so the team knows what to change.');
     go.disabled = true;
     const { data, error } = await sb.rpc('decide_request', { p_request_id: r.request_id, p_action: mode.value, p_asks: asks, p_note: note.value.trim() || null });
@@ -1065,10 +1073,10 @@ function decideForm(r) {
     await refresh().catch((y) => toast(errText(y), 1));
   } },
     h('p', { class: 'mut', style: 'margin:0' }, teamName(r.team_id) + ' · ' + reqTitle(r)),
-    h('p', { style: 'margin:0' }, 'They asked for: ' + (asksText(a).join(', ') || 'nothing listed')),
+    h('p', { style: 'margin:0' }, 'They asked for: ' + (asksText({ ...a, fee: false }).join(', ') || 'nothing listed') + (a.fee ? '. There is a fee to join' + (a.fee_amount ? ' of ' + peso(a.fee_amount) : '') + '.' : '')),
     holder ? h('p', { class: 'small', style: 'margin:0' }, teamName(holder) + ' has this event. To approve this team, drop ' + teamName(holder) + ' first.')
       : h('p', { class: 'small mut', style: 'margin:0' }, 'Untick anything you are not approving, or lower the sponsorship amount. The team sees exactly what was approved.'),
-    field('Decision', mode), asksBox, field('Note to the team', note), err,
+    field('Decision', mode), asksBox, fee.el, spend, field('Note to the team', note), err,
     h('div', { class: 'acts' }, go, h('button', { type: 'button', onclick: () => $('#dlg').close() }, 'Cancel')));
   showDlg('Decide', [form], { k: 'decide', id: r.request_id }); dlgRedraw = null;
 }
@@ -1092,14 +1100,18 @@ function assignForm(e, id = crypto.randomUUID()) {
   const err = h('p', { class: 'err', hidden: true, role: 'alert' }), go = h('button', { type: 'submit', class: 'pri' }, 'Assign');
   const fail = (m) => { err.textContent = m; err.hidden = false; go.disabled = false; };
   let own = null, others = [], auto = '';
-  const show = () => { sponsorBox.hidden = !chk.sponsorship.checked; dnoteF.hidden = !dropW.checked; };
+  const spend = h('p', { class: 'small warnbox', style: 'margin:0', role: 'status' }), fee = feeBox(null, () => show());
+  const show = () => {
+    sponsorBox.hidden = !chk.sponsorship.checked; dnoteF.hidden = !dropW.checked;
+    spend.textContent = spendText({ ...Object.fromEntries(ASKS.map(([k]) => [k, chk[k].checked])), fee: fee.on() }); spend.hidden = !spend.textContent;
+  };
   const pick = () => {
     const t = Number(team.value) || null, name = teamName(t), was = own;
     // The team's own request, waiting or sent back: the form starts from it, and saving approves it.
     own = (t && S.reqs.find((r) => r.event_id === e.event_id && r.team_id === t && r.kind === 'join' && ['pending', 'revise'].includes(r.status))) || null;
     others = q.filter((r) => r.team_id !== t);
     if (own || was) for (const [k] of ASKS) chk[k].checked = own ? !!own['ask_' + k] : k === 'attend';
-    if (own || was) { amt.value = own?.ask_sponsorship ? Number(own.sponsorship_amount) : ''; snote.value = ''; }
+    if (own || was) { amt.value = own?.ask_sponsorship ? Number(own.sponsorship_amount) : ''; snote.value = ''; fee.set(own ? reqAsks(own) : null); }
     for (const [k, l] of ASKS) { lab[k].hidden = !!own && !own['ask_' + k]; lab[k].lastChild.textContent = own && k === 'sponsorship' ? 'Sponsorship (asked ' + peso(own.sponsorship_amount) + ')' : l; }
     asksL.textContent = own ? 'Approve these' : 'What the team gets (optional)'; snoteF.hidden = whoBox.hidden = !!own;
     const lead = !t || S.users.some((u) => u.role === 'team_lead' && u.team_id === t);
@@ -1110,7 +1122,7 @@ function assignForm(e, id = crypto.randomUUID()) {
     const std = 'Partnerships assigned this event to ' + (name || 'another team') + '.'; if (dnote.value === auto) dnote.value = std; auto = std;
     go.textContent = t ? 'Assign ' + name : 'Assign'; show();
   };
-  team.addEventListener('change', pick); for (const x of [chk.sponsorship, keepW, dropW]) x.addEventListener('change', show);
+  team.addEventListener('change', pick); for (const x of [...Object.values(chk), keepW, dropW]) x.addEventListener('change', show);
   const form = h('form', { class: 'dlg', style: 'padding:0', novalidate: true, onsubmit: async (ev) => {
     ev.preventDefault(); err.hidden = true;
     if (!team.value) return fail('Pick a team.');
@@ -1126,6 +1138,8 @@ function assignForm(e, id = crypto.randomUUID()) {
       if (head.value && !(Number(head.value) >= 1 && Number(head.value) <= 999)) return fail('How many will attend: enter a number from 1 to 999.');
       p.headcount = head.value ? Number(head.value) : null; p.people = people.value.trim();
     }
+    const f = fee.read(); if (f.bad) return fail(f.bad);
+    if ('fee' in f) Object.assign(p, { join_fee: f.fee, join_fee_amount: f.amount });
     p.note = note.value.trim() || null;
     if (others.length && dropW.checked) {
       p.decline = others.map((r) => r.request_id); p.decline_note = dnote.value.trim(); // only the teams listed on the form
@@ -1140,7 +1154,7 @@ function assignForm(e, id = crypto.randomUUID()) {
   } },
     h('p', { class: 'mut', style: 'margin:0' }, e.title + ' · ' + fdr(e.start_date, e.end_date)),
     field('Team', team), hint,
-    h('fieldset', {}, asksL, h('div', { class: 'chk' }, ASKS.map(([k]) => lab[k])), sponsorBox), whoBox, field('Note to the team', note), waitBox, err,
+    h('fieldset', {}, asksL, h('div', { class: 'chk' }, ASKS.map(([k]) => lab[k])), sponsorBox), fee.el, spend, whoBox, field('Note to the team', note), waitBox, err,
     h('div', { class: 'acts' }, go, h('button', { type: 'button', onclick: () => $('#dlg').close() }, 'Cancel')));
   pick();
   showDlg('Assign a team', [form], { k: 'assign', event: e.event_id, id }); dlgRedraw = null;
@@ -1218,7 +1232,7 @@ function opsCard(e) {
   return h('div', { class: 'card' },
     h('h3', {}, h('a', { href: '#e-' + e.event_id }, e.title)),
     h('div', { class: 'meta' }, [fdr(e.start_date, e.end_date), who, [e.venue, e.city].filter(Boolean).join(', '), e.region].filter(Boolean).join(' · ')),
-    ar ? asksChips(reqAsks(ar), decAsks(ar)) : null,
+    ar ? asksChips(reqAsks(ar), decAsks(ar)) : null, ar ? spendNote(decAsks(ar)) : null,
     prog, count,
     h('div', { class: 'chk' }, CHECK.map(([k, l]) => h('label', {}, h('input', { type: 'checkbox', checked: o['chk_' + k] || null, onchange: async (x) => {
       const v = x.target.checked;
@@ -1517,18 +1531,34 @@ function auditSection() {
 // ------------------------------------------------------------------ requests (UC 04 to UC 07, FR-20 to FR-29)
 const ACTIVE = ['pending', 'revise', 'approved', 'partial'];
 const myReqFor = (e) => (isTL() ? S.reqs.find((r) => r.event_id === e.event_id && r.team_id === myTeam() && ACTIVE.includes(r.status)) : null);
-const reqAsks = (r) => ({ attend: r.ask_attend, booth: r.ask_booth, speaking: r.ask_speaking, collaterals: r.ask_collaterals, sponsorship: r.ask_sponsorship, sponsorship_amount: r.sponsorship_amount, sponsorship_note: r.sponsorship_note });
+const reqAsks = (r) => ({ attend: r.ask_attend, booth: r.ask_booth, speaking: r.ask_speaking, collaterals: r.ask_collaterals, sponsorship: r.ask_sponsorship, sponsorship_amount: r.sponsorship_amount, sponsorship_note: r.sponsorship_note, fee: r.join_fee, fee_amount: r.join_fee_amount });
 function decAsks(r) {
   const d = S.decs[r.request_id];
   return d && ['approved', 'partial'].includes(d.outcome)
-    ? { attend: d.ok_attend, booth: d.ok_booth, speaking: d.ok_speaking, collaterals: d.ok_collaterals, sponsorship: d.ok_sponsorship, sponsorship_amount: d.ok_sponsorship_amount } : null;
+    ? { attend: d.ok_attend, booth: d.ok_booth, speaking: d.ok_speaking, collaterals: d.ok_collaterals, sponsorship: d.ok_sponsorship, sponsorship_amount: d.ok_sponsorship_amount, fee: d.ok_join_fee, fee_amount: r.join_fee_amount } : null;
 }
 // Asked-for items as chips; with a decision, items that were not approved are struck through.
 function asksChips(asked, ok) {
   return h('div', { class: 'asks' }, ASKS.filter(([k]) => asked?.[k]).map(([k, l]) => {
     const yes = !ok || ok[k];
     return h('span', { class: 'chip' + (yes ? '' : ' no') }, k === 'sponsorship' ? 'Sponsorship ' + peso((ok && ok[k] ? ok : asked).sponsorship_amount) : l);
-  }));
+  }), (ok || asked)?.fee ? h('span', { class: 'chip' }, feeText(ok || asked)) : null);
+}
+// The fee to join is not an ask: it is a cost of going, shown next to the asks (CR-11).
+const feeText = (a) => 'Fee to join' + (a.fee_amount ? ' ' + peso(a.fee_amount) : '');
+// Approved asks that need spend approval before payment, by the same rule as needs_spend_approval in the database (FR-38).
+const PAID = [['sponsorship', 'sponsorship'], ['booth', 'booth'], ['speaking', 'speaking slot'], ['collaterals', 'collaterals or giveaways'], ['fee', 'fee to join']];
+const spendText = (ok) => { const l = PAID.filter(([k]) => ok?.[k]).map(([, t]) => t); return l.length ? 'Needs spend approval before payment: ' + l.join(', ') + '.' : ''; };
+const spendNote = (ok) => (spendText(ok) ? h('p', { class: 'small warnbox', style: 'margin:6px 0' }, spendText(ok)) : null);
+// The fee to join on a form (FR-23, FR-26, FR-32, FR-75). read() gives the values to save, or a message.
+function feeBox(a, changed) {
+  const tick = h('input', { type: 'checkbox', checked: !!a?.fee || null }), amt = h('input', { type: 'number', min: '1', step: '1', inputmode: 'numeric', value: a?.fee_amount ? Number(a.fee_amount) : '', placeholder: 'Leave empty if not known yet' });
+  const amtF = field('Fee in pesos, if known', amt), show = () => { amtF.hidden = !tick.checked; changed?.(); };
+  const el = S.feeOn ? h('fieldset', {}, h('legend', {}, 'Fee to join'), h('div', { class: 'chk' }, h('label', {}, tick, h('span', {}, 'There is a fee to join, such as tickets or registration'))), amtF) : null;
+  tick.addEventListener('change', show); amtF.hidden = !tick.checked;
+  return { el, on: () => !!el && tick.checked, set: (b) => { tick.checked = !!b?.fee; amt.value = b?.fee_amount ? Number(b.fee_amount) : ''; show(); },
+    read: () => { if (!el) return {}; const v = tick.checked && (amt.value || amt.validity.badInput) ? Number(amt.value) : null;
+      return v !== null && !(v >= 0.01 && v < 1e10) ? { bad: 'The fee to join must be more than 0. Leave it empty if you don\'t know it yet.' } : { fee: tick.checked, amount: v }; } };
 }
 function decNote(r) {
   const d = S.decs[r.request_id];
@@ -1560,6 +1590,7 @@ function requestForm({ kind, event: e, date, edit, admin, id = crypto.randomUUID
   const sponsorBox = h('div', { class: 'f2' }, field('Sponsorship amount', amt), field('Sponsorship details', snote));
   const showSponsor = () => { sponsorBox.hidden = !chk.sponsorship.checked; };
   chk.sponsorship.addEventListener('change', showSponsor); showSponsor();
+  const fee = feeBox(a);
   const head = inp(edit?.headcount, { type: 'number', min: '1', max: '999', inputmode: 'numeric' });
   const people = inp(edit?.people, { maxlength: 500, placeholder: 'Names of who will go' });
   const note = h('textarea', { rows: '3', placeholder: kind === 'propose' ? 'Why this event, expected leads, anything Partnerships should know' : 'Anything Partnerships should know' }, edit?.note || '');
@@ -1576,6 +1607,8 @@ function requestForm({ kind, event: e, date, edit, admin, id = crypto.randomUUID
     if (p.ask_sponsorship && !(p.sponsorship_amount > 0)) return fail('Add the sponsorship amount.');
     p.sponsorship_note = p.ask_sponsorship ? snote.value.trim() : '';
     if (head.value && !(Number(head.value) >= 1 && Number(head.value) <= 999)) return fail('How many will attend: enter a number from 1 to 999.');
+    const f = fee.read(); if (f.bad) return fail(f.bad);
+    if ('fee' in f) Object.assign(p, { join_fee: f.fee, join_fee_amount: f.amount });
     p.headcount = head.value ? Number(head.value) : null;
     p.people = people.value.trim(); p.note = note.value.trim();
     if (kind === 'propose') {
@@ -1607,7 +1640,7 @@ function requestForm({ kind, event: e, date, edit, admin, id = crypto.randomUUID
       h('div', { class: 'f2' }, field('Time', F.proposed_time), field('Region', F.proposed_region)),
       h('div', { class: 'f2' }, field('Venue', F.proposed_venue), field('City', F.proposed_city)),
       h('div', { class: 'f2' }, field('Organizer', F.proposed_organizer), field('Link', F.proposed_url))] : null,
-    h('fieldset', {}, h('legend', {}, 'What you need'), h('div', { class: 'chk' }, ASKS.map(([k, l]) => h('label', {}, chk[k], l))), sponsorBox),
+    h('fieldset', {}, h('legend', {}, 'What you need'), h('div', { class: 'chk' }, ASKS.map(([k, l]) => h('label', {}, chk[k], l))), sponsorBox), fee.el,
     h('div', { class: 'f2' }, field('How many will attend', head), field('Who', people)),
     field('Notes', note), err,
     h('div', { class: 'acts' }, save, h('button', { type: 'button', onclick: () => $('#dlg').close() }, 'Cancel')));

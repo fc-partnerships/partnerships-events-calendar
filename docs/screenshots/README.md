@@ -23,3 +23,4 @@ Screens from the current Partnerships Events Calendar artifact, rendered with it
 | uc19-email.png | UC 19 Send email notifications | Sample emails: a new request (Admin) and a decision (Team Lead) (CR-07) | Admin, Team Lead |
 | uc21-assign-team.png | UC 21 Assign a team directly | Web app: Assign a team button and form, sample data (CR-09) | Admin |
 | uc19-monday-email.png | UC 19 Send email notifications | The Monday email to admins, made-up events (CR-10) | Admin |
+| uc08-fee-spend-approval.png | UC 04 Request an event, UC 08 Review and decide a request | Web app: fee to join and the spend approval reminder, sample data (CR-11) | Team Lead, Admin |

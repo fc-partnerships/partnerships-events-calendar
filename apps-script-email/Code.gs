@@ -29,8 +29,8 @@ function sendTestEmail() {
   const m = compose_({ kind: 'approved_changes', name: '', details: {
     title: 'Sample Business Expo (test email)', event_id: null, start: '2027-01-21', end: '2027-01-22', time: '9:00 AM to 5:00 PM',
     venue: 'SMX Convention Center', city: 'Pasay', region: 'Metro Manila', team: 'Emerging 1', by: 'Partnerships',
-    asks: { attend: true, booth: true, speaking: true, collaterals: false, sponsorship: true, amount: 20000 },
-    approved: { attend: true, booth: true, speaking: false, collaterals: false, sponsorship: true, amount: 15000 },
+    asks: { attend: true, booth: true, speaking: true, collaterals: false, sponsorship: true, amount: 20000, join_fee: true, join_fee_amount: 3500 },
+    approved: { attend: true, booth: true, speaking: false, collaterals: false, sponsorship: true, amount: 15000, join_fee: true, join_fee_amount: 3500 },
     admin_note: 'This is a sample. No one else received it.' } });
   MailApp.sendEmail({ to: me, subject: '[Test] ' + m.subject, body: m.text, htmlBody: m.html, name: SENDER_NAME });
   console.log('Test email sent to ' + me + '. If it looks right, run turnOn.');
@@ -123,6 +123,7 @@ const KINDS = {
 };
 const FOR_ADMINS = ['new_request', 'new_proposal', 'resubmitted', 'drop_asked', 'withdrawn'];
 const ASKS = [['attend', 'Attend'], ['booth', 'Booth'], ['speaking', 'Speaking slot'], ['collaterals', 'Collaterals or giveaways'], ['sponsorship', 'Sponsorship']];
+const PAID = [['sponsorship', 'sponsorship'], ['booth', 'booth'], ['speaking', 'speaking slot'], ['collaterals', 'collaterals or giveaways'], ['join_fee', 'fee to join']]; // these need spend approval (CR-11)
 
 /** Builds the subject and the text and HTML versions. Everything people typed goes in as plain text (NFR-41). */
 function compose_(n) {
@@ -146,6 +147,9 @@ function compose_(n) {
   } else {
     rows.push([admin ? 'Asks for' : 'You asked for', list(d.asks)]);
   }
+  const costs = d.approved || d.asks || {}, paid = PAID.filter(function (x) { return d.approved && d.approved[x[0]]; }).map(function (x) { return x[1]; }).join(', ');
+  rows.push(['Fee to join', costs.join_fee ? (costs.join_fee_amount ? peso_(costs.join_fee_amount) : 'Yes, amount not known yet') : ''],
+    ['Reminder', paid ? 'Needs spend approval before payment: ' + paid + '.' : '']);
   if (admin || direct) rows.push(['Sponsorship details', d.asks && d.asks.sponsorship ? d.sponsorship_note : ''], ['Headcount', d.headcount], ['Who will go', d.people], ['Note from the team', d.team_note]);
   if (!admin) rows.push(['Note from Partnerships', d.admin_note]);
   rows.push([admin ? 'Sent by' : direct ? 'Assigned by' : 'Decided by', n.kind === 'event_cancelled' ? '' : d.by], ['Cancelled by', n.kind === 'event_cancelled' ? d.by : '']);

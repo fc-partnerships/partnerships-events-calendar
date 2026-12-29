@@ -13,6 +13,8 @@ This Google Apps Script emails people about requests and decisions, within about
 - If the person who submitted is not a team lead of that team (for example when an admin sent the request for the team),
   the team's current team leads get the email.
 - Making an event Partnerships-only drops the team and declines open requests, so those team leads get an email too.
+- An approval also says which approved items need spend approval before payment, and shows any fee to join (CR-11). This needs
+  `supabase/migrations/20261229000018_fee_and_spend_approval.sql`.
 - Requests for events marked as test send no emails. Test events are not in the Monday email.
 - The Monday email needs `supabase/migrations/20261228000017_monday_email.sql`. A scheduled job in the database queues it, and this
   script sends it. When no event needs a team, nothing is sent.
